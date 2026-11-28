@@ -6,6 +6,7 @@
  canvas{display:block;width:100vw;height:100vh}
  #hud{position:fixed;inset:0;pointer-events:none}
  #vig{position:absolute;inset:0;box-shadow:inset 0 0 160px 60px rgba(180,0,0,.9);opacity:0;transition:opacity .25s}
+#flash{position:absolute;inset:0;background:#cfe6ff;opacity:0;transition:opacity .3s}
  #cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;opacity:.85}
  #cross:before,#cross:after{content:"";position:absolute;background:#fff}
  #cross:before{left:8px;top:0;width:2px;height:18px}#cross:after{top:8px;left:0;height:2px;width:18px}
@@ -28,7 +29,7 @@
  .hide{display:none!important}
 </style></head><body>
 <div id="hud">
-  <div id="vig"></div><div id="cross"></div>
+  <div id="vig"></div><div id="flash"></div><div id="cross"></div>
   <div id="wave">1<small>ROUND</small></div>
   <div id="feed"></div>
   <div id="perks"></div>
@@ -58,7 +59,7 @@ import * as THREE from 'three';
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const ARENA = 20, LIM = 19.2;
+const XL = 30, ZL = 18, LIMX = 29.3, LIMZ = 17.3;
 
 /* ───────── audio (all synthesized) ───────── */
 const A = (() => {
@@ -123,7 +124,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 scene.add(new THREE.HemisphereLight(0x5a6c9a, 0x1a1410, 0.75));
 const moon = new THREE.DirectionalLight(0x8899cc, 0.55); moon.position.set(-20, 40, 10); scene.add(moon);
 const lamps = [];
-for (const [x, z, c] of [[-10, -10, 0xffa050], [10, 10, 0xffa050], [10, -10, 0x80ffa0], [-10, 10, 0xff6040], [0, 0, 0xffc080]]) {
+for (const [x, z, c] of [[-20, 0, 0xffa050], [0, 0, 0xffc080], [20, 0, 0x80ffa0], [48, 0, 0x66aaff], [-3, -9, 0x4488ff]]) {
   const l = new THREE.PointLight(c, 22, 20, 1.6); l.position.set(x, 3.4, z); l.userData.base = 22; l.userData.ph = Math.random() * 9; scene.add(l); lamps.push(l);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 8), new THREE.MeshBasicMaterial({ color: c })); bulb.position.copy(l.position); scene.add(bulb);
 }
@@ -139,6 +140,7 @@ const floorTex = canvasTex(256, 256, (g, w, h) => {
   for (let i = 0; i < 1800; i++) { const v = 40 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v},${v + 4})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
   g.strokeStyle = '#1c1d20'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
 }, 10);
+floorTex.repeat.set(20, 12);
 const brickTex = canvasTex(256, 128, (g, w, h) => {
   g.fillStyle = '#4a3a34'; g.fillRect(0, 0, w, h);
   for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
@@ -152,7 +154,7 @@ const grassTex = canvasTex(128, 128, (g, w, h) => {
   for (let i = 0; i < 900; i++) { g.fillStyle = `rgb(${12 + Math.random() * 14 | 0},${24 + Math.random() * 24 | 0},12)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 3); }
 }, 30);
 
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA * 2, ARENA * 2), new THREE.MeshLambertMaterial({ map: floorTex }));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(XL * 2, ZL * 2), new THREE.MeshLambertMaterial({ map: floorTex }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ map: grassTex }));
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; scene.add(ground);
@@ -169,38 +171,6 @@ function addBox(x, y, z, w, h, d, mat, solid = true, shoot = true) {
   return m;
 }
 
-/* walls with window gaps */
-const windows = [];
-const GAPS = [-8, 8], GH = 1.75;
-for (const wall of [{ nx: 0, nz: 1, c: -ARENA }, { nx: 0, nz: -1, c: ARENA }, { nx: 1, nz: 0, c: -ARENA }, { nx: -1, nz: 0, c: ARENA }]) {
-  const alongX = wall.nz !== 0;
-  const segs = [[-ARENA - .3, GAPS[0] - GH], [GAPS[0] + GH, GAPS[1] - GH], [GAPS[1] + GH, ARENA + .3]];
-  for (const [a, b] of segs) {
-    const len = b - a, mid = (a + b) / 2;
-    if (alongX) addBox(mid, 1.6, wall.c, len, 3.2, .6, matBrick, false); else addBox(wall.c, 1.6, mid, .6, 3.2, len, matBrick, false);
-  }
-  for (const g of GAPS) {
-    const px = alongX ? g : wall.c, pz = alongX ? wall.c : g;
-    if (alongX) addBox(px, 2.85, pz, GH * 2, .7, .6, matBrick, false); else addBox(px, 2.85, pz, .6, .7, GH * 2, matBrick, false);
-    const w = { px, pz, nx: wall.nx, nz: wall.nz, boards: [], tearing: 0 };
-    w.ox = px - wall.nx * 1.5; w.oz = pz - wall.nz * 1.5; w.ix = px + wall.nx * 1.7; w.iz = pz + wall.nz * 1.7;
-    for (let i = 0; i < 5; i++) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(alongX ? GH * 2 - .1 : .14, .24, alongX ? .14 : GH * 2 - .1), new THREE.MeshLambertMaterial({ color: 0x8a6a3a }));
-      p.position.set(px, .45 + i * .42, pz); p.rotation.z = rand(-.05, .05); scene.add(p); w.boards.push(p);
-    }
-    w.count = 5; windows.push(w);
-  }
-}
-/* cover */
-for (const [x, z, s] of [[-6, -6, 1.3], [6, -6, 1.3], [-6, 6, 1.3], [6, 6, 1.3]]) addBox(x, 1.5, z, s, 3, s, matMetal);
-for (const [x, z, w, d] of [[0, -11, 3, 1.6], [0, 11, 3, 1.6], [-13, 0, 1.6, 3], [13, 0, 1.6, 3], [-3, -3, 1.4, 1.4], [3.5, 2.5, 1.4, 1.4]]) addBox(x, .8, z, w, 1.6, d, matCrate);
-/* dead trees outside */
-const treeMat = new THREE.MeshLambertMaterial({ color: 0x1a1512 });
-for (let i = 0; i < 45; i++) {
-  const a = rand(0, Math.PI * 2), r = rand(28, 70);
-  const t = new THREE.Mesh(new THREE.CylinderGeometry(.12, .3, rand(3, 7), 5), treeMat);
-  t.position.set(Math.cos(a) * r, 2, Math.sin(a) * r); t.rotation.z = rand(-.15, .15); scene.add(t);
-}
 
 /* label sprites for buy stations */
 function label(text, color = '#ffd84a') {
@@ -211,27 +181,134 @@ function label(text, color = '#ffd84a') {
   s.scale.set(3, .75, 1); return s;
 }
 
-/* weapons & perks */
+/* weapons */
 const WEAPONS = {
   pistol:  { name: 'PISTOL',  dmg: 25, rate: .28,  mag: 8,  reserve: 80,  reload: 1.4, auto: false, spread: .006, pellets: 1, kick: .06, len: .28, ammoCost: 0 },
   smg:     { name: 'SMG',     dmg: 22, rate: .075, mag: 32, reserve: 224, reload: 1.8, auto: true,  spread: .02,  pellets: 1, kick: .035, len: .42, cost: 600,  ammoCost: 300 },
   shotgun: { name: 'SHOTGUN', dmg: 20, rate: .85,  mag: 6,  reserve: 48,  reload: 2.6, auto: false, spread: .055, pellets: 8, kick: .16, len: .55, cost: 1000, ammoCost: 500 },
   rifle:   { name: 'RIFLE',   dmg: 58, rate: .12,  mag: 30, reserve: 180, reload: 2.2, auto: true,  spread: .008, pellets: 1, kick: .05, len: .62, cost: 1500, ammoCost: 750 },
+  lmg:     { name: 'LMG',     dmg: 40, rate: .09,  mag: 100, reserve: 400, reload: 4.2, auto: true,  spread: .025, pellets: 1, kick: .04, len: .6,  ammoCost: 1000 },
+  revolver:{ name: 'REVOLVER',dmg: 120, rate: .55, mag: 6,  reserve: 60,  reload: 2.0, auto: false, spread: .004, pellets: 1, kick: .12, len: .35, ammoCost: 600 },
 };
+const _dc = {};
+function dfn(w) { const b = WEAPONS[w.id]; if (!w.up) return b; return _dc[w.id] || (_dc[w.id] = { ...b, name: 'PAP ' + b.name, dmg: b.dmg * 2.2, mag: b.mag * 1.5 | 0, reserve: b.reserve * 1.5 | 0, spread: b.spread * .7 }); }
+
+/* ───── the compound: warehouse | courtyard | generator room, plus a hidden lab ───── */
+const windows = [], doors = [], rooms = [true, false, false];
+const GH = 1.75, LAB = { x: 48, z: 0 };
+function wallSeg(alongX, c, a, b, solid) {
+  const len = b - a, mid = (a + b) / 2;
+  return alongX ? addBox(mid, 1.6, c, len, 3.2, .6, matBrick, solid) : addBox(c, 1.6, mid, .6, 3.2, len, matBrick, solid);
+}
+function wallGaps(alongX, c, a, b, gaps, solid, hw = GH) {
+  let cur = a; for (const g of [...gaps].sort((p, q) => p - q)) { wallSeg(alongX, c, cur, g - hw, solid); cur = g + hw; }
+  wallSeg(alongX, c, cur, b, solid);
+}
+function addWindow(alongX, c, g, nx, nz, room) {
+  const px = alongX ? g : c, pz = alongX ? c : g;
+  if (alongX) addBox(px, 2.85, pz, GH * 2, .7, .6, matBrick, false); else addBox(px, 2.85, pz, .6, .7, GH * 2, matBrick, false);
+  const w = { px, pz, nx, nz, room, boards: [], count: 5 };
+  w.ox = px - nx * 1.5; w.oz = pz - nz * 1.5; w.ix = px + nx * 1.7; w.iz = pz + nz * 1.7;
+  for (let i = 0; i < 5; i++) {
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(alongX ? GH * 2 - .1 : .14, .24, alongX ? .14 : GH * 2 - .1), new THREE.MeshLambertMaterial({ color: 0x8a6a3a }));
+    pl.position.set(px, .45 + i * .42, pz); pl.rotation.z = rand(-.05, .05); scene.add(pl); w.boards.push(pl);
+  }
+  windows.push(w);
+}
+const WIN = { N: [[-22, 0], [-4, 1], [5, 1], [22, 2]], S: [[-20, 0], [-5, 1], [4, 1], [20, 2]], W: [[-8, 0], [8, 0]], E: [[0, 2]] };
+wallGaps(true, -ZL, -XL - .3, XL + .3, WIN.N.map(g => g[0]), false); for (const [g, r] of WIN.N) addWindow(true, -ZL, g, 0, 1, r);
+wallGaps(true, ZL, -XL - .3, XL + .3, WIN.S.map(g => g[0]), false); for (const [g, r] of WIN.S) addWindow(true, ZL, g, 0, -1, r);
+wallGaps(false, -XL, -ZL - .3, ZL + .3, WIN.W.map(g => g[0]), false); for (const [g, r] of WIN.W) addWindow(false, -XL, g, 1, 0, r);
+wallGaps(false, XL, -ZL - .3, ZL + .3, WIN.E.map(g => g[0]), false); for (const [g, r] of WIN.E) addWindow(false, XL, g, -1, 0, r);
+/* inner walls with a buyable door each */
+wallGaps(false, -10, -ZL, ZL, [0], true, 2); wallGaps(false, 10, -ZL, ZL, [0], true, 2);
+const doorMat = new THREE.MeshLambertMaterial({ color: 0x6a5a2a, emissive: 0x332200 });
+for (const d of [{ x: -10, cost: 750, room: 1 }, { x: 10, cost: 1250, room: 2 }]) {
+  const mesh = addBox(d.x, 1.6, 0, .6, 3.2, 4, doorMat, true); const box = boxes[boxes.length - 1];
+  const lab = label('DOOR ' + d.cost); lab.position.set(d.x, 3.7, 0); scene.add(lab);
+  doors.push({ ...d, z: 0, mesh, box, lab, open: false });
+}
+/* cover */
+for (const [x, z, w, d] of [[-20, -5, 3, 1.6], [-20, 6, 3, 1.6], [-15, 0, 1.5, 1.5], [-26, -12, 2, 2], [6, -8, 1.6, 3], [-7, 8, 3, 1.6], [24, 6, 3, 3], [16, -6, 3, 3], [22, 12, 2, 2]]) addBox(x, .8, z, w, 1.6, d, matCrate);
+for (const [x, z] of [[-3, -3], [3, 3], [0, 8], [-5, 13], [25, -2]]) addBox(x, 1.5, z, 1.3, 3, 1.3, matMetal);
+/* dead trees outside */
+const treeMat = new THREE.MeshLambertMaterial({ color: 0x1a1512 });
+for (let i = 0; i < 70; i++) {
+  const x = rand(-80, 80), z = rand(-60, 60);
+  if (Math.abs(x) < 35 && Math.abs(z) < 23 || (x > 38 && x < 58 && Math.abs(z) < 11)) continue;
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(.12, .3, rand(3, 7), 5), treeMat);
+  t.position.set(x, 2, z); t.rotation.z = rand(-.15, .15); scene.add(t);
+}
+/* hidden lab (reached by the teleporter) */
+const lf = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshLambertMaterial({ color: 0x56626e })); lf.rotation.x = -Math.PI / 2; lf.position.set(LAB.x, .02, LAB.z); scene.add(lf);
+addBox(LAB.x, 1.6, -7, 14.6, 3.2, .6, matMetal, false); addBox(LAB.x, 1.6, 7, 14.6, 3.2, .6, matMetal, false);
+addBox(LAB.x - 7, 1.6, 0, .6, 3.2, 14, matMetal, false); addBox(LAB.x + 7, 1.6, 0, .6, 3.2, 14, matMetal, false);
+addBox(LAB.x, 3.4, 0, 14.6, .2, 14.6, matMetal, false, false);
+const padGeo = new THREE.CylinderGeometry(1.3, 1.3, .12, 24);
+const telePad = new THREE.Mesh(padGeo, new THREE.MeshLambertMaterial({ color: 0x223344, emissive: 0x2266ff, emissiveIntensity: .1 })); telePad.position.set(-3, .06, -10); scene.add(telePad);
+const retPad = new THREE.Mesh(padGeo, new THREE.MeshLambertMaterial({ color: 0x223344, emissive: 0x2266ff, emissiveIntensity: .1 })); retPad.position.set(LAB.x, .06, 5); scene.add(retPad);
+{ const l1 = label('TELEPORTER', '#7fb0ff'); l1.position.set(-3, 2.2, -10); scene.add(l1); const l2 = label('RETURN', '#7fb0ff'); l2.position.set(LAB.x, 2.2, 5); scene.add(l2); }
+
+/* buy stations */
 const stations = [
-  { x: -14, z: -18.4, type: 'gun', id: 'smg' }, { x: 14, z: 18.4, type: 'gun', id: 'shotgun' },
-  { x: -18.4, z: 13, type: 'gun', id: 'rifle' },
-  { x: 18.4, z: -13, type: 'perk', id: 'tonic', name: 'TOUGH TONIC', cost: 2500, color: 0xff3355, css: '#ff6680' },
-  { x: 0, z: 18.4, type: 'perk', id: 'hands', name: 'QUICK HANDS', cost: 1500, color: 0x33aaff, css: '#66ccff' },
+  { type: 'gun', id: 'smg', x: -14, z: -16.8 }, { type: 'gun', id: 'shotgun', x: 0, z: 16.8 }, { type: 'gun', id: 'rifle', x: 28.2, z: -9 },
+  { type: 'perk', id: 'tonic', name: 'TOUGH TONIC', cost: 2500, color: 0xff3355, css: '#ff6680', x: 20, z: -16.8 },
+  { type: 'perk', id: 'hands', name: 'QUICK HANDS', cost: 1500, color: 0x33aaff, css: '#66ccff', x: 0, z: -16.8 },
+  { type: 'power', name: 'POWER SWITCH', cost: 0, color: 0xffcc33, css: '#ffd84a', x: 14, z: 16.8 },
+  { type: 'pap', name: 'UPGRADE MACHINE 5000', cost: 5000, color: 0xaa44ff, css: '#cc88ff', x: LAB.x, z: -5.5 },
 ];
 for (const s of stations) {
-  const col = s.type === 'gun' ? 0x44ff77 : s.color;
-  const base = addBox(s.x, s.type === 'gun' ? .5 : 1.1, s.z, 1.5, s.type === 'gun' ? 1 : 2.2, 1.5, new THREE.MeshLambertMaterial({ color: 0x2a2d33, emissive: col, emissiveIntensity: .25 }));
-  const nm = s.type === 'gun' ? `${WEAPONS[s.id].name} ${WEAPONS[s.id].cost}` : `${s.name} ${s.cost}`;
-  const lab = label(nm, s.type === 'gun' ? '#7dff9a' : s.css); lab.position.set(s.x, s.type === 'gun' ? 1.9 : 2.9, s.z); scene.add(lab);
-  const gl = new THREE.PointLight(col, 4, 6); gl.position.set(s.x, 1.8, s.z); scene.add(gl);
-  s.base = base;
+  const col = s.type === 'gun' ? 0x44ff77 : s.color, tall = s.type !== 'gun';
+  s.mat = new THREE.MeshLambertMaterial({ color: 0x2a2d33, emissive: col, emissiveIntensity: .45 });
+  addBox(s.x, tall ? 1.1 : .5, s.z, 1.5, tall ? 2.2 : 1, 1.5, s.mat);
+  const nm = s.type === 'gun' ? `${WEAPONS[s.id].name} ${WEAPONS[s.id].cost}` : (s.type === 'perk' ? `${s.name} ${s.cost}` : s.name);
+  const lab = label(nm, s.type === 'gun' ? '#7dff9a' : s.css); lab.position.set(s.x, tall ? 2.9 : 1.9, s.z); scene.add(lab);
 }
+/* mystery box */
+const boxSpots = [[-27, 14], [4, 10.5], [26, 6]];
+const mbox = { spot: 0, state: 0, t: 0, res: null, uses: 0 };
+const mboxMesh = addBox(boxSpots[0][0], .5, boxSpots[0][1], 1.6, 1, .9, new THREE.MeshLambertMaterial({ color: 0x2a3a6a, emissive: 0x3355ff, emissiveIntensity: .5 }));
+const mboxBox = boxes[boxes.length - 1];
+const mlab = label('MYSTERY BOX 950', '#8fb0ff'); mlab.position.set(boxSpots[0][0], 1.9, boxSpots[0][1]); scene.add(mlab);
+function moveBox(i) { mbox.spot = i; const [x, z] = boxSpots[i]; mboxMesh.position.set(x, .5, z); mboxBox.x = x; mboxBox.z = z; mlab.position.set(x, 1.9, z); }
+
+/* zombie navigation: 1m grid, flood-filled from the player */
+const NW = XL * 2, NH = ZL * 2;
+const navBlocked = new Uint8Array(NW * NH), navDist = new Int32Array(NW * NH), navQ = new Int32Array(NW * NH);
+const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function buildNav() {
+  for (let iz = 0; iz < NH; iz++) for (let ix = 0; ix < NW; ix++) {
+    const cx = -XL + ix + .5, cz = -ZL + iz + .5; let bl = 0;
+    for (const b of boxes) if (Math.abs(cx - b.x) < b.hw + .55 && Math.abs(cz - b.z) < b.hd + .55) { bl = 1; break; }
+    navBlocked[iz * NW + ix] = bl;
+  }
+}
+function navFlood(px, pz) {
+  navDist.fill(-1);
+  const sx = clamp(Math.floor(px + XL), 0, NW - 1), sz = clamp(Math.floor(pz + ZL), 0, NH - 1);
+  let h = 0, t = 0; navDist[sz * NW + sx] = 0; navQ[t++] = sz * NW + sx;
+  while (h < t) {
+    const i = navQ[h++], ix = i % NW, iz = i / NW | 0, d = navDist[i];
+    for (const [dx, dz] of NB) {
+      const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= NW || nz >= NH) continue;
+      const j = nz * NW + nx; if (navDist[j] >= 0 || navBlocked[j]) continue;
+      if (dx && dz && (navBlocked[iz * NW + nx] || navBlocked[nz * NW + ix])) continue;
+      navDist[j] = d + 1; navQ[t++] = j;
+    }
+  }
+}
+function navStep(z) {
+  const ix = clamp(Math.floor(z.x + XL), 0, NW - 1), iz = clamp(Math.floor(z.z + ZL), 0, NH - 1), i = iz * NW + ix;
+  let best = -1, bd = navDist[i] >= 0 ? navDist[i] : 1e9;
+  for (const [dx, dz] of NB) {
+    const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= NW || nz >= NH) continue;
+    const j = nz * NW + nx; if (navBlocked[j] || navDist[j] < 0) continue;
+    if (dx && dz && (navBlocked[iz * NW + nx] || navBlocked[nz * NW + ix])) continue;
+    if (navDist[j] < bd) { bd = navDist[j]; best = j; }
+  }
+  return best < 0 ? null : [-XL + best % NW + .5, -ZL + (best / NW | 0) + .5];
+}
+buildNav();
 
 /* ───────── viewmodel ───────── */
 const gun = new THREE.Group(); gun.scale.setScalar(.6); camera.add(gun);
@@ -280,7 +357,7 @@ function makeZombie(scale = 1, tint = 0x6f8a5a) {
   return { g, armL, armR, legL, legR, mats: [skin, cloth] };
 }
 function spawnZombie() {
-  const w = windows[Math.random() * windows.length | 0];
+  const openW = windows.filter(w => rooms[w.room]); const w = openW[Math.random() * openW.length | 0];
   const wave = state.wave;
   const brute = wave >= 5 && Math.random() < .12;
   const sc = brute ? 1.3 : rand(.95, 1.08);
@@ -342,16 +419,20 @@ function updateZombies(dt) {
     } else if (z.state === 'enter') {
       tx = z.win.ix; tz = z.win.iz; spd = Math.max(z.speed, 1.6);
       if (Math.hypot(tx - z.x, tz - z.z) < .5) z.state = 'chase';
-    } else { tx = P.x; tz = P.z; }
+    } else {
+      tx = P.x; tz = P.z;
+      if (P.lab) moving = false;
+      else if (Math.hypot(P.x - z.x, P.z - z.z) > 2.4) { const n = navStep(z); if (n) { tx = n[0]; tz = n[1]; } }
+    }
 
     if (moving) {
       let dx = tx - z.x, dz = tz - z.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
       if (z.sideT > 0) { z.sideT -= dt; const sx = -dz * z.side, sz = dx * z.side; dx = dx * .35 + sx; dz = dz * .35 + sz; const m = Math.hypot(dx, dz); dx /= m; dz /= m; }
-      const stop = z.state === 'chase' && d < 1.05;
+      const stop = z.state === 'chase' && Math.hypot(P.x - z.x, P.z - z.z) < 1.05;
       if (!stop) {
         const px = z.x, pz = z.z;
         z.x += dx * spd * dt; z.z += dz * spd * dt;
-        if (z.state === 'chase') { resolve(z, .45); z.x = clamp(z.x, -LIM, LIM); z.z = clamp(z.z, -LIM, LIM); }
+        if (z.state === 'chase') { resolve(z, .45); z.x = clamp(z.x, -LIMX, LIMX); z.z = clamp(z.z, -LIMZ, LIMZ); }
         if (z.state === 'chase' && Math.hypot(z.x - px, z.z - pz) < spd * dt * .35) { z.stuck += dt; if (z.stuck > .35) { z.stuck = 0; z.side = Math.random() < .5 ? 1 : -1; z.sideT = .8; } } else z.stuck = 0;
       }
       z.g.rotation.y = Math.atan2(dx, dz);
@@ -380,7 +461,7 @@ function updateZombies(dt) {
 }
 
 /* ───────── player & game state ───────── */
-const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, bob: 0, lastHit: -99, weapons: [], cur: 0, cd: 0, reloading: 0, kick: 0, ads: 0, tonic: false, hands: false, shake: 0 };
+const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, bob: 0, lastHit: -99, weapons: [], cur: 0, cd: 0, reloading: 0, kick: 0, ads: 0, tonic: false, hands: false, shake: 0, lab: false, labT: 0 };
 player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
 const state = {
   mode: 'menu', wave: 0, points: 0, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 0, time: 0, playing: false,
@@ -389,10 +470,12 @@ const state = {
 function newGame() {
   for (const z of zombies) { scene.remove(z.g); } zombies.length = 0;
   for (const w of windows) { w.count = 5; w.boards.forEach(b => b.visible = true); }
-  Object.assign(player, { x: 0, z: 3, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, lastHit: -99, cur: 0, cd: 0, reloading: 0, tonic: false, hands: false, ads: 0 });
+  Object.assign(player, { lab: false, labT: 0, x: -24, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, lastHit: -99, cur: 0, cd: 0, reloading: 0, tonic: false, hands: false, ads: 0 });
   player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
-  Object.assign(state, { wave: 0, points: 500, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 2, mode: 'play' });
-  setGunModel('pistol'); $('perks').textContent = '';
+  Object.assign(state, { power: false, navT: 0, wave: 0, points: 500, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 2, mode: 'play' });
+  setGunModel('pistol');
+  for (const d of doors) if (d.open) { scene.add(d.mesh); scene.add(d.lab); boxes.push(d.box); statics.push(d.mesh); d.open = false; }
+  rooms[1] = rooms[2] = false; mbox.state = 0; mbox.uses = 0; moveBox(0); buildNav(); applyPower(); perksHud();
 }
 const W = () => player.weapons[player.cur];
 function hurtPlayer(d) {
@@ -461,12 +544,12 @@ function swapWeapon() {
   player.cur ^= 1; player.reloading = 0; player.cd = .3; setGunModel(W().id);
 }
 function startReload() {
-  const w = W(), d = WEAPONS[w.id];
+  const w = W(), d = dfn(w);
   if (player.reloading || w.mag >= d.mag || w.reserve <= 0) return;
   player.reloading = d.reload * (player.hands ? .5 : 1); player.reloadTotal = player.reloading; A.reload();
 }
 function fire() {
-  const w = W(), d = WEAPONS[w.id];
+  const w = W(), d = dfn(w);
   if (player.cd > 0 || player.reloading) return;
   if (w.mag <= 0) { if (w.reserve > 0) startReload(); else { A.empty(); player.cd = .3; } return; }
   w.mag--; player.cd = d.rate; player.kick = d.kick; A.shot(w.id);
@@ -492,47 +575,98 @@ function nearestWindow() {
   for (const w of windows) { const d = Math.hypot(player.x - w.ix + w.nx * .2, player.z - w.iz + w.nz * .2); if (d < bd) { bd = d; best = w; } }
   return bd < 2.6 ? best : null;
 }
-function nearestStation() {
-  let best = null, bd = 99;
-  for (const s of stations) { const d = Math.hypot(player.x - s.x, player.z - s.z); if (d < bd) { bd = d; best = s; } }
-  return bd < 2.5 ? best : null;
+function applyPower() {
+  for (const s of stations) if (s.type !== 'gun') s.mat.emissiveIntensity = state.power ? .8 : .04;
+  telePad.material.emissiveIntensity = retPad.material.emissiveIntensity = state.power ? .9 : .1;
+}
+function perksHud() { $('perks').textContent = [state.power ? '⏻ POWER ON' : '', player.tonic ? '❤ TOUGH TONIC' : '', player.hands ? '⚡ QUICK HANDS' : ''].filter(Boolean).join('    '); }
+function giveWeapon(id) {
+  const d = WEAPONS[id], own = player.weapons.find(x => x.id === id);
+  if (own) { const dd = dfn(own); own.mag = dd.mag; own.reserve = dd.reserve; return; }
+  const nw = { id, mag: d.mag, reserve: d.reserve };
+  if (player.weapons.length < 2) { player.weapons.push(nw); player.cur = 1; } else player.weapons[player.cur] = nw;
+  player.reloading = 0; setGunModel(id);
+}
+function teleport(toLab) {
+  const f = $('flash'); f.style.opacity = 1; setTimeout(() => f.style.opacity = 0, 250); A.buy();
+  player.lab = toLab; player.reloading = 0;
+  if (toLab) { player.x = LAB.x; player.z = 0; player.labT = 30; } else { player.x = -3; player.z = -7.4; }
+  state.navT = 0;
+}
+function openDoor(d) {
+  d.open = true; scene.remove(d.mesh); scene.remove(d.lab); boxes.splice(boxes.indexOf(d.box), 1); statics.splice(statics.indexOf(d.mesh), 1);
+  rooms[d.room] = true; buildNav(); state.navT = 0; A.buy(); A.round();
+}
+const BOXPOOL = ['smg', 'shotgun', 'rifle', 'lmg', 'revolver'];
+function afterBox() {
+  mbox.uses++;
+  if (mbox.uses >= 2 && Math.random() < .35) { let n; do n = Math.random() * boxSpots.length | 0; while (n === mbox.spot); moveBox(n); mbox.uses = 0; buildNav(); state.feed('The box moved!', 1); }
+}
+function updateBox(dt) {
+  if (mbox.state === 1) { mbox.t -= dt; if (mbox.t <= 0) { mbox.state = 2; mbox.t = 8; mbox.res = BOXPOOL[Math.random() * BOXPOOL.length | 0]; A.buy(); } }
+  else if (mbox.state === 2) { mbox.t -= dt; if (mbox.t <= 0) { mbox.state = 0; afterBox(); } }
 }
 let fixT = 0;
 function interact(dt, held, pressed) {
-  const prm = $('prompt'); prm.textContent = '';
-  const w = nearestWindow();
+  const prm = $('prompt'); prm.textContent = ''; const P = player;
+  if (P.lab) prm.textContent = `Teleport back in ${Math.ceil(P.labT)}s`;
+  const w = P.lab ? null : nearestWindow();
   if (w && w.count < 5) {
     prm.textContent = 'Hold E — Repair barricade (+10)';
     if (held) { fixT += dt; if (fixT > .75) { fixT = 0; w.boards[w.count].visible = true; w.count++; state.points += 10; A.fix(); state.feed('+10', 1); } } else fixT = 0;
     return;
   }
   fixT = 0;
-  const s = nearestStation(); if (!s) return;
-  if (s.type === 'gun') {
-    const d = WEAPONS[s.id], own = player.weapons.find(x => x.id === s.id);
-    const cost = own ? d.ammoCost : d.cost;
-    prm.textContent = `E — ${own ? 'Buy ammo' : 'Buy ' + d.name} [${cost}]`;
-    if (pressed) {
-      if (state.points < cost) { A.deny(); return; }
-      if (own && own.reserve >= d.reserve && own.mag >= d.mag) { A.deny(); return; }
-      state.points -= cost; A.buy();
-      if (own) { own.reserve = d.reserve; own.mag = d.mag; }
-      else {
-        const nw = { id: s.id, mag: d.mag, reserve: d.reserve };
-        if (player.weapons.length < 2) { player.weapons.push(nw); player.cur = 1; } else player.weapons[player.cur] = nw;
-        player.reloading = 0; setGunModel(s.id);
+  if (!P.lab) for (const dr of doors) if (!dr.open && Math.hypot(P.x - dr.x, P.z - dr.z) < 3.2) {
+    prm.textContent = `E — Open door [${dr.cost}]`;
+    if (pressed) { if (state.points < dr.cost) A.deny(); else { state.points -= dr.cost; openDoor(dr); } }
+    return;
+  }
+  if (!P.lab && Math.hypot(P.x + 3, P.z + 10) < 1.9) {
+    prm.textContent = state.power ? 'E — Teleport to the lab' : 'Teleporter needs power';
+    if (pressed) { if (state.power) teleport(true); else A.deny(); } return;
+  }
+  if (P.lab && Math.hypot(P.x - LAB.x, P.z - 5) < 1.9) { prm.textContent = 'E — Return to the compound'; if (pressed) teleport(false); return; }
+  if (!P.lab && Math.hypot(P.x - boxSpots[mbox.spot][0], P.z - boxSpots[mbox.spot][1]) < 2.6) {
+    if (mbox.state === 0) {
+      prm.textContent = 'E — Mystery box [950]';
+      if (pressed) { if (state.points < 950) A.deny(); else { state.points -= 950; mbox.state = 1; mbox.t = 3; A.buy(); } }
+    } else if (mbox.state === 1) prm.textContent = '… ' + WEAPONS[BOXPOOL[(performance.now() / 110 | 0) % BOXPOOL.length]].name;
+    else { prm.textContent = `E — Take ${WEAPONS[mbox.res].name}`; if (pressed) { giveWeapon(mbox.res); mbox.state = 0; afterBox(); } }
+    return;
+  }
+  for (const s of stations) {
+    if (Math.hypot(P.x - s.x, P.z - s.z) > 2.5) continue;
+    if (s.type === 'gun') {
+      const d = WEAPONS[s.id], own = P.weapons.find(x => x.id === s.id);
+      const cost = own ? (own.up ? 4500 : d.ammoCost) : d.cost;
+      prm.textContent = `E — ${own ? 'Buy ammo' : 'Buy ' + d.name} [${cost}]`;
+      if (pressed) {
+        const dd = own ? dfn(own) : d;
+        if (state.points < cost || (own && own.reserve >= dd.reserve && own.mag >= dd.mag)) { A.deny(); return; }
+        state.points -= cost; A.buy(); giveWeapon(s.id);
+      }
+    } else if (s.type === 'perk') {
+      const owned = P[s.id];
+      prm.textContent = owned ? `${s.name} — owned` : !state.power ? 'Needs power' : `E — Buy ${s.name} [${s.cost}]`;
+      if (pressed && !owned) {
+        if (!state.power || state.points < s.cost) { A.deny(); return; }
+        state.points -= s.cost; P[s.id] = true; A.buy();
+        if (s.id === 'tonic') { P.maxHp = 250; P.hp = 250; }
+        perksHud();
+      }
+    } else if (s.type === 'power') {
+      prm.textContent = state.power ? 'Power is on' : 'E — Turn on the power';
+      if (pressed && !state.power) { state.power = true; applyPower(); perksHud(); A.round(); state.feed('POWER ON', 1); }
+    } else if (s.type === 'pap') {
+      const cw = W();
+      prm.textContent = cw.up ? 'Already upgraded' : `E — Upgrade ${WEAPONS[cw.id].name} [${s.cost}]`;
+      if (pressed && !cw.up) {
+        if (state.points < s.cost) { A.deny(); return; }
+        state.points -= s.cost; cw.up = true; const dd = dfn(cw); cw.mag = dd.mag; cw.reserve = dd.reserve; A.buy(); A.round();
       }
     }
-  } else {
-    const owned = player[s.id];
-    prm.textContent = owned ? `${s.name} — owned` : `E — Buy ${s.name} [${s.cost}]`;
-    if (pressed && !owned) {
-      if (state.points < s.cost) { A.deny(); return; }
-      state.points -= s.cost; player[s.id] = true; A.buy();
-      if (s.id === 'tonic') { player.maxHp = 250; player.hp = 250; }
-      $('perks').textContent += (player.tonic ? '❤ ' : '') + (player.hands ? '⚡ ' : '');
-      $('perks').textContent = (player.tonic ? '❤ TOUGH TONIC  ' : '') + (player.hands ? '⚡ QUICK HANDS' : '');
-    }
+    return;
   }
 }
 
@@ -560,10 +694,12 @@ function frame() {
     const sp = (sprint ? 6.4 : 4.2) * (1 - P.ads * .35);
     const c = Math.cos(P.yaw), s = Math.sin(P.yaw);
     P.x += (mx * c + mz * s) * sp * dt; P.z += (-mx * s + mz * c) * sp * dt;
-    resolve(P, .4); P.x = clamp(P.x, -LIM, LIM); P.z = clamp(P.z, -LIM, LIM);
+    resolve(P, .4);
+    if (P.lab) { P.x = clamp(P.x, LAB.x - 6.3, LAB.x + 6.3); P.z = clamp(P.z, -6.3, 6.3); P.labT -= dt; if (P.labT <= 0) teleport(false); }
+    else { P.x = clamp(P.x, -LIMX, LIMX); P.z = clamp(P.z, -LIMZ, LIMZ); }
     P.bob += ml * dt * (sprint ? 12 : 8);
     /* weapons */
-    const w = W(), d = WEAPONS[w.id];
+    const w = W(), d = dfn(w);
     P.cd -= dt; P.kick = Math.max(0, P.kick - dt * .5);
     const wantAds = adsHeld || gp?.cur.lt; P.ads += ((wantAds ? 1 : 0) - P.ads) * Math.min(1, dt * 12);
     if (P.reloading > 0) {
@@ -587,6 +723,8 @@ function frame() {
       if (state.wave === 0 && state.breakT <= 0) state.breakT = .01;
     }
     if (state.toSpawn === 0 && state.alive <= 0) { state.breakT -= dt; if (state.breakT <= 0) startWave(); }
+    updateBox(dt);
+    state.navT -= dt; if (state.navT <= 0 && !P.lab) { navFlood(P.x, P.z); state.navT = .3; }
     updateZombies(dt);
   } else if (state.mode === 'dead' || state.mode === 'menu') updateZombies(dt * 0);
   for (const k in edge) edge[k] = false;
@@ -608,7 +746,7 @@ function frame() {
   $('cross').style.opacity = .85 - P.ads * .5;
 
   /* HUD */
-  const w2 = W(), d2 = WEAPONS[w2.id];
+  const w2 = W(), d2 = dfn(w2);
   $('pts').textContent = state.points;
   $('hp').style.width = Math.max(0, P.hp / P.maxHp * 100) + '%';
   $('ammo').innerHTML = `${w2.mag}<small>${d2.name} · ${w2.reserve}${P.reloading > 0 ? ' · RELOADING' : ''}</small>`;
@@ -618,6 +756,6 @@ setGunModel('pistol');
 frame();
 
 /* test hook */
-window.__game = { state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
+window.__game = { rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
 </script>
 </body></html>
