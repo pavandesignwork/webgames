@@ -22,3 +22,4 @@ Keyboard works too: arrow keys or WASD, Space, Enter.
 `race.html` shows a 4-digit code and QR code. Players open `pad.html` on their phone and enter the code. The connection uses WebRTC via [PeerJS](https://peerjs.com) (bundled in `vendor/`, MIT licence). 3D uses [three.js](https://threejs.org) (`vendor/three.module.min.js`, MIT licence), whose free public server only introduces the devices. Add `?local` to both URLs to test with two tabs in one browser.
 
 - **Dead Wave** (`zombies.html`): first-person zombie survival in a walled compound. Barricaded windows, buyable doors, power switch, perks, wall guns, mystery box, a teleporter to a hidden lab with a gun-upgrade machine. Mouse + keyboard or gamepad.
+- **Zombie animation check** (`zombie-viewer.html`): shows every animation in `assets/zombie.glb` side by side.
