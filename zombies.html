@@ -89,7 +89,10 @@ const A = (() => {
   return {
     init,
     shot(id) {
-      if (id === 'shotgun') { burst(900, .6, .35, .9, 'lowpass', 120); tone(70, .3, .6, 'square', 30); }
+      if (id === 'ray') { tone(900, .25, .5, 'sawtooth', 200); tone(1400, .2, .25, 'square', 300); burst(3000, 3, .12, .2); }
+      else if (id === 'coil') { tone(200, .3, .5, 'sawtooth', 60); burst(1200, 2, .2, .4, 'bandpass', 3000); }
+      else if (id === 'sniper') { burst(1400, .7, .5, .9, 'lowpass', 90); tone(80, .4, .7, 'square', 30); }
+      else if (id === 'shotgun') { burst(900, .6, .35, .9, 'lowpass', 120); tone(70, .3, .6, 'square', 30); }
       else if (id === 'rifle') { burst(1800, .8, .22, .7, 'bandpass', 300); tone(110, .15, .5, 'square', 40); }
       else if (id === 'smg') { burst(2400, .9, .1, .45, 'bandpass', 500); tone(140, .07, .3, 'square', 60); }
       else { burst(2000, 1, .14, .5, 'bandpass', 400); tone(120, .1, .35, 'square', 50); }
@@ -185,12 +188,19 @@ function label(text, color = '#ffd84a') {
 
 /* weapons */
 const WEAPONS = {
-  pistol:  { name: 'PISTOL',  dmg: 25, rate: .28,  mag: 8,  reserve: 80,  reload: 1.4, auto: false, spread: .006, pellets: 1, kick: .06, len: .28, ammoCost: 0 },
-  smg:     { name: 'SMG',     dmg: 22, rate: .075, mag: 32, reserve: 224, reload: 1.8, auto: true,  spread: .02,  pellets: 1, kick: .035, len: .42, cost: 600,  ammoCost: 300 },
-  shotgun: { name: 'SHOTGUN', dmg: 20, rate: .85,  mag: 6,  reserve: 48,  reload: 2.6, auto: false, spread: .055, pellets: 8, kick: .16, len: .55, cost: 1000, ammoCost: 500 },
-  rifle:   { name: 'RIFLE',   dmg: 58, rate: .12,  mag: 30, reserve: 180, reload: 2.2, auto: true,  spread: .008, pellets: 1, kick: .05, len: .62, cost: 1500, ammoCost: 750 },
-  lmg:     { name: 'LMG',     dmg: 40, rate: .09,  mag: 100, reserve: 400, reload: 4.2, auto: true,  spread: .025, pellets: 1, kick: .04, len: .6,  ammoCost: 1000 },
-  revolver:{ name: 'REVOLVER',dmg: 120, rate: .55, mag: 6,  reserve: 60,  reload: 2.0, auto: false, spread: .004, pellets: 1, kick: .12, len: .35, ammoCost: 600 },
+  // len = how long the gun is in your hands (metres); cls = which ammo box drops for it
+  pistol:    { name: 'SIDEARM',     snd: 'pistol',  cls: 'pistol', dmg: 25,  rate: .28,  mag: 8,  reserve: 80,  reload: 1.4, auto: false, spread: .006, pellets: 1, kick: .06,  len: .26, ammoCost: 0 },
+  handcannon:{ name: 'HAND CANNON', snd: 'pistol',  cls: 'pistol', dmg: 110, rate: .5,   mag: 7,  reserve: 56,  reload: 2.0, auto: false, spread: .004, pellets: 1, kick: .12,  len: .34, ammoCost: 600 },
+  reaper:    { name: 'REAPER',      snd: 'smg',     cls: 'ar',     dmg: 26,  rate: .1,   mag: 30, reserve: 210, reload: 2.1, auto: true,  spread: .018, pellets: 1, kick: .045, len: .85, cost: 600,  ammoCost: 300 },
+  pump:      { name: 'PUMP',        snd: 'shotgun', cls: 'shotgun',dmg: 20,  rate: .85,  mag: 6,  reserve: 48,  reload: 2.6, auto: false, spread: .055, pellets: 8, kick: .16,  len: .9,  cost: 1000, ammoCost: 500 },
+  carbine:   { name: 'CARBINE',     snd: 'rifle',   cls: 'ar',     dmg: 36,  rate: .09,  mag: 30, reserve: 240, reload: 1.9, auto: true,  spread: .012, pellets: 1, kick: .05,  len: .8,  cost: 1500, ammoCost: 750 },
+  spectre:   { name: 'SPECTRE',     snd: 'rifle',   cls: 'ar',     dmg: 42,  rate: .075, mag: 35, reserve: 280, reload: 2.0, auto: true,  spread: .014, pellets: 1, kick: .05,  len: .8,  ammoCost: 900 },
+  hornet:    { name: 'HORNET',      snd: 'smg',     cls: 'smg',    dmg: 30,  rate: .055, mag: 40, reserve: 320, reload: 2.3, auto: true,  spread: .03,  pellets: 1, kick: .035, len: .7,  ammoCost: 800 },
+  longshot:  { name: 'LONGSHOT',    snd: 'sniper',  cls: 'sniper', dmg: 240, rate: 1.1,  mag: 5,  reserve: 40,  reload: 2.8, auto: false, spread: .001, pellets: 1, kick: .2,   len: 1.05, pierce: 2, ammoCost: 900 },
+  hunter:    { name: 'HUNTER',      snd: 'sniper',  cls: 'sniper', dmg: 170, rate: .8,   mag: 6,  reserve: 48,  reload: 2.4, auto: false, spread: .002, pellets: 1, kick: .16,  len: 1.0,  ammoCost: 700 },
+  slugger:   { name: 'SLUGGER',     snd: 'shotgun', cls: 'shotgun',dmg: 30,  rate: .6,   mag: 8,  reserve: 56,  reload: 2.8, auto: false, spread: .045, pellets: 6, kick: .15,  len: .85, ammoCost: 700 },
+  ray:       { name: 'RAY BLASTER', snd: 'ray',     cls: 'smg',    dmg: 150, rate: .35,  mag: 20, reserve: 160, reload: 2.2, auto: true,  spread: .004, pellets: 1, kick: .06,  len: .42, splash: 2.6, tracer: 0x66ff77, ammoCost: 1200 },
+  coil:      { name: 'COIL GUN',    snd: 'coil',    cls: 'smg',    dmg: 85,  rate: .2,   mag: 25, reserve: 200, reload: 2.4, auto: true,  spread: .006, pellets: 1, kick: .05,  len: .8,  pierce: 4, tracer: 0x66b0ff, ammoCost: 1500 },
 };
 const _dc = {};
 function dfn(w) { const b = WEAPONS[w.id]; if (!w.up) return b; return _dc[w.id] || (_dc[w.id] = { ...b, name: 'PAP ' + b.name, dmg: b.dmg * 2.2, mag: b.mag * 1.5 | 0, reserve: b.reserve * 1.5 | 0, spread: b.spread * .7 }); }
@@ -253,7 +263,7 @@ const retPad = new THREE.Mesh(padGeo, new THREE.MeshLambertMaterial({ color: 0x2
 
 /* buy stations */
 const stations = [
-  { type: 'gun', id: 'smg', x: -14, z: -16.8 }, { type: 'gun', id: 'shotgun', x: 0, z: 16.8 }, { type: 'gun', id: 'rifle', x: 28.2, z: -9 },
+  { type: 'gun', id: 'reaper', x: -14, z: -16.8 }, { type: 'gun', id: 'pump', x: 0, z: 16.8 }, { type: 'gun', id: 'carbine', x: 28.2, z: -9 },
   { type: 'perk', id: 'tonic', name: 'TOUGH TONIC', cost: 2500, color: 0xff3355, css: '#ff6680', x: 20, z: -16.8 },
   { type: 'perk', id: 'hands', name: 'QUICK HANDS', cost: 1500, color: 0x33aaff, css: '#66ccff', x: 0, z: -16.8 },
   { type: 'power', name: 'POWER SWITCH', cost: 0, color: 0xffcc33, css: '#ffd84a', x: 14, z: 16.8 },
@@ -387,13 +397,19 @@ const gunBarrel = new THREE.Mesh(new THREE.BoxGeometry(.045, .045, 1), new THREE
 const gunGrip = new THREE.Mesh(new THREE.BoxGeometry(.06, .16, .07), new THREE.MeshLambertMaterial({ color: 0x3a2a1a }));
 const hand = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, .12), new THREE.MeshLambertMaterial({ color: 0xc9a07a }));
 gunGrip.position.set(0, -.12, .08); gunGrip.rotation.x = .25; hand.position.set(0, -.19, .1);
-gun.add(gunBody, gunBarrel, gunGrip, hand);
+const gunProc = new THREE.Group(); gunProc.add(gunBody, gunBarrel, gunGrip, hand); gun.add(gunProc);
+let gunModel = null;
 const flashMesh = new THREE.Mesh(new THREE.SphereGeometry(.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: .95 }));
 flashMesh.visible = false; gun.add(flashMesh);
 const flashLight = new THREE.PointLight(0xffa040, 0, 12); camera.add(flashLight);
+const flashMat = flashMesh.material;
 function setGunModel(id) {
-  const w = WEAPONS[id]; gunBarrel.scale.z = w.len; gunBarrel.position.set(0, .03, -.15 - w.len / 2);
-  flashMesh.position.set(0, .03, -.2 - w.len);
+  const w = WEAPONS[id];
+  if (gunModel) { gun.remove(gunModel); gunModel = null; }
+  const m = weaponModel(id, w.len);
+  if (m) { gunModel = m; gun.add(m); gunProc.visible = false; flashMesh.position.set(0, .02, -w.len / 2 - .04); }
+  else { gunProc.visible = true; gunBarrel.scale.z = w.len * .6; gunBarrel.position.set(0, .03, -.15 - w.len * .3); flashMesh.position.set(0, .03, -.2 - w.len * .6); }
+  const col = w.tracer || 0xffd070; flashMat.color.setHex(col); flashLight.color.setHex(w.tracer || 0xffa040);
 }
 
 /* ───────── blood particles ───────── */
@@ -425,6 +441,28 @@ try {
   const bb = new THREE.Box3(); probe.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); bb.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
   ZK = 1.8 / bb.getSize(new THREE.Vector3()).y; zModel = gl;
 } catch (e) { console.warn('zombie.glb not loaded, using block zombies', e); }
+/* ── gun models (assets/weapons/*.glb): auto-oriented so the barrel points forward (-Z) ── */
+const wmRaw = {};
+await Promise.all(['pistol', 'handcannon', 'carbine', 'reaper', 'spectre', 'hornet', 'longshot', 'hunter', 'pump', 'slugger', 'ray', 'coil', 'ammo_ar', 'ammo_pistol', 'ammo_shotgun', 'ammo_smg', 'ammo_sniper'].map(async n => {
+  try { wmRaw[n] = (await new GLTFLoader().loadAsync('assets/weapons/' + n + '.glb')).scene; } catch (e) { console.warn('gun model missing', n); }
+}));
+const WM_FLIP = { coil: true };                       // per-gun barrel flips if the auto-orientation guesses wrong
+function weaponModel(id, len, ammo = false) {
+  const raw = wmRaw[id]; if (!raw) return null;
+  const root = raw.clone(true); root.updateMatrixWorld(true);
+  const box = new THREE.Box3(), v = new THREE.Vector3(), pts = [];
+  root.traverse(o => { if (o.isMesh) { const pos = o.geometry.attributes.position, st = pos.count > 4000 ? 4 : 1; for (let i = 0; i < pos.count; i += st) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); box.expandByPoint(v); pts.push(v.x, v.y, v.z); } } });
+  const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const g = new THREE.Group(), inner = new THREE.Group(); inner.add(root); root.position.sub(c); g.add(inner);
+  if (ammo) { inner.scale.setScalar(len / Math.max(size.x, size.y, size.z)); return g; }
+  const ax = size.x >= size.z ? 0 : 2, lo = box.min.getComponent(ax), L = size[ax === 0 ? 'x' : 'z'], sl = L * .14;
+  const ext = side => { let mn = 1e9, mx = -1e9; for (let i = 0; i < pts.length; i += 3) { const t = pts[i + ax]; if (side < 0 ? t < lo + sl : t > lo + L - sl) { mn = Math.min(mn, pts[i + 1]); mx = Math.max(mx, pts[i + 1]); } } return mx - mn; };
+  let dir = ext(1) < ext(-1) ? 1 : -1; if (WM_FLIP[id]) dir = -dir;          // barrel = the slimmer end
+  inner.rotation.y = ax === 2 ? (dir > 0 ? Math.PI : 0) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+  inner.scale.setScalar(len / Math.max(size.x, size.z));
+  root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  return g;
+}
 const proxyMat = new THREE.MeshBasicMaterial();
 function makeModelZombie(scale, tint, crawler) {
   const m = SU.clone(zModel.scene); m.scale.setScalar(ZK * scale);
@@ -481,7 +519,7 @@ function spawnZombie() {
 }
 function killZombie(z, head) {
   z.alive = false; z.dying = 0.001; state.alive--; state.kills++;
-  state.points += head ? 100 : 60; A.kill(); z.state = 'dead';
+  state.points += head ? 100 : 60; A.kill(); z.state = 'dead'; dropAmmo(z.x, z.z);
   if (z.model) zPlay(z, Math.random() < .5 ? 'die' : 'die2', { once: true, ts: 1.4, fade: .1 });
 }
 function bodyHits(z) { return z.alive; }
@@ -584,7 +622,7 @@ function newGame() {
   Object.assign(state, { power: false, navT: 0, wave: 0, points: 500, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 2, mode: 'play' });
   setGunModel('pistol');
   for (const d of doors) if (d.open) { scene.add(d.mesh); scene.add(d.lab); boxes.push(d.box); statics.push(d.mesh); d.open = false; }
-  rooms[1] = rooms[2] = false; mbox.state = 0; mbox.uses = 0; moveBox(0); buildNav(); applyPower(); perksHud();
+  for (const a of ammoDrops) scene.remove(a.m); ammoDrops.length = 0; rooms[1] = rooms[2] = false; mbox.state = 0; mbox.uses = 0; moveBox(0); buildNav(); applyPower(); perksHud();
 }
 const W = () => player.weapons[player.cur];
 function hurtPlayer(d) {
@@ -657,24 +695,40 @@ function startReload() {
   if (player.reloading || w.mag >= d.mag || w.reserve <= 0) return;
   player.reloading = d.reload * (player.hands ? .5 : 1); player.reloadTotal = player.reloading; A.reload();
 }
+const tracerGeo = new THREE.CylinderGeometry(.02, .02, 1, 6), tracers = [];
+function showTracer(from, to, color) {
+  const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .9 }));
+  const mid = from.clone().add(to).multiplyScalar(.5); m.position.copy(mid); const dir = to.clone().sub(from); m.scale.set(1, dir.length(), 1);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); scene.add(m); tracers.push({ m, life: .09 });
+}
+function hurtZombie(z, dmg, head, point) {
+  z.hp -= dmg; state.points += 10; splat(point, head ? 9 : 5);
+  if (z.hp <= 0) killZombie(z, head);
+  else if (z.model && z.busy <= 0 && z.state === 'chase' && Math.random() < .25) { zPlay(z, 'hit_reaction', { once: true, ts: 2.2, fade: .08 }); z.busy = .45; }
+}
 function fire() {
   const w = W(), d = dfn(w);
   if (player.cd > 0 || player.reloading) return;
   if (w.mag <= 0) { if (w.reserve > 0) startReload(); else { A.empty(); player.cd = .3; } return; }
-  w.mag--; player.cd = d.rate; player.kick = d.kick; A.shot(w.id);
+  w.mag--; player.cd = d.rate; player.kick = d.kick; A.shot(d.snd);
   flashMesh.visible = true; flashLight.intensity = 40; setTimeout(() => { flashMesh.visible = false; flashLight.intensity = 0; }, 45);
   const targets = statics.slice(); for (const z of zombies) if (z.alive) targets.push(z.g);
   const spread = d.spread * (1 - player.ads * .65);
-  let hitAny = false;
+  let hitAny = false; const muzzle = new THREE.Vector3(); flashMesh.getWorldPosition(muzzle);
   for (let i = 0; i < d.pellets; i++) {
     ray.setFromCamera({ x: rand(-1, 1) * spread * 3, y: rand(-1, 1) * spread * 3 }, camera);
-    const hits = ray.intersectObjects(targets, true); if (!hits.length) continue;
-    const h = hits[0]; let o = h.object; while (o && !o.userData.zombie) o = o.parent;
-    if (!o) continue;
-    const z = o.userData.zombie, head = h.object.userData.part === 'head';
-    z.hp -= d.dmg * (head ? 2.5 : 1); state.points += 10; hitAny = true; splat(h.point, head ? 9 : 5);
-    if (z.hp <= 0) killZombie(z, head);
-    else if (z.model && z.busy <= 0 && z.state === 'chase' && Math.random() < .25) { zPlay(z, 'hit_reaction', { once: true, ts: 2.2, fade: .08 }); z.busy = .45; }
+    const hits = ray.intersectObjects(targets, true);
+    const seen = new Set(); let through = 0, end = null;
+    for (const h of hits) {
+      let o = h.object; while (o && !o.userData.zombie) o = o.parent;
+      if (!o) { end = h.point; break; }                                  // wall / crate: stop
+      const z = o.userData.zombie; if (seen.has(z)) continue; seen.add(z);
+      const head = h.object.userData.part === 'head', fall = through ? .75 : 1;
+      hurtZombie(z, d.dmg * fall * (head ? 2.5 : 1), head, h.point); hitAny = true; end = h.point;
+      if (d.splash && !through) for (const o2 of zombies) if (o2 !== z && o2.alive && Math.hypot(o2.x - z.x, o2.z - z.z) < d.splash) hurtZombie(o2, d.dmg * .6, false, new THREE.Vector3(o2.x, 1.2, o2.z));
+      if (++through >= (d.pierce || 1)) break;
+    }
+    if (d.tracer) showTracer(muzzle, end || ray.ray.at(40, new THREE.Vector3()), d.tracer);
   }
   if (hitAny) { A.hit(); $('cross').style.transform = 'scale(1.5)'; setTimeout(() => $('cross').style.transform = '', 80); }
   if (w.mag <= 0 && w.reserve > 0) setTimeout(() => { if (state.mode === 'play') startReload(); }, 250);
@@ -706,13 +760,14 @@ function openDoor(d) {
   d.open = true; scene.remove(d.mesh); scene.remove(d.lab); boxes.splice(boxes.indexOf(d.box), 1); statics.splice(statics.indexOf(d.mesh), 1);
   rooms[d.room] = true; buildNav(); state.navT = 0; A.buy(); A.round();
 }
-const BOXPOOL = ['smg', 'shotgun', 'rifle', 'lmg', 'revolver'];
+const BOXPOOL = ['handcannon', 'spectre', 'hornet', 'longshot', 'hunter', 'slugger', 'reaper', 'carbine', 'pump', 'ray', 'coil'];
+function boxRoll() { const r = Math.random(); if (r < .07) return 'coil'; if (r < .17) return 'ray'; const c = BOXPOOL.filter(x => x !== 'ray' && x !== 'coil'); return c[Math.random() * c.length | 0]; }
 function afterBox() {
   mbox.uses++;
   if (mbox.uses >= 2 && Math.random() < .35) { let n; do n = Math.random() * boxSpots.length | 0; while (n === mbox.spot); moveBox(n); mbox.uses = 0; buildNav(); state.feed('The box moved!', 1); }
 }
 function updateBox(dt) {
-  if (mbox.state === 1) { mbox.t -= dt; if (mbox.t <= 0) { mbox.state = 2; mbox.t = 8; mbox.res = BOXPOOL[Math.random() * BOXPOOL.length | 0]; A.buy(); } }
+  if (mbox.state === 1) { mbox.t -= dt; if (mbox.t <= 0) { mbox.state = 2; mbox.t = 8; mbox.res = boxRoll(); A.buy(); } }
   else if (mbox.state === 2) { mbox.t -= dt; if (mbox.t <= 0) { mbox.state = 0; afterBox(); } }
 }
 let fixT = 0;
@@ -779,6 +834,37 @@ function interact(dt, held, pressed) {
   }
 }
 
+/* ammo box pickups dropped by zombies */
+const ammoDrops = [];
+function dropAmmo(x, z) {
+  if (ammoDrops.length >= 6 || Math.random() > .12) return;
+  const cls = WEAPONS[W().id].cls, m = weaponModel('ammo_' + cls, .45, true); if (!m) return;
+  m.position.set(x, .5, z); scene.add(m); ammoDrops.push({ m, life: 28, x, z, cls });
+}
+function updateAmmo(dt) {
+  for (let i = ammoDrops.length - 1; i >= 0; i--) {
+    const a = ammoDrops[i]; a.life -= dt; a.m.rotation.y += dt * 1.6; a.m.position.y = .5 + Math.sin(performance.now() / 300 + i) * .08;
+    a.m.visible = a.life > 6 || Math.floor(a.life * 5) % 2 === 0;
+    if (Math.hypot(player.x - a.x, player.z - a.z) < 1.3 && !player.lab) {
+      for (const w of player.weapons) { const dd = dfn(w); w.reserve = Math.min(dd.reserve, w.reserve + Math.ceil(dd.mag * 1.5)); }
+      A.buy(); state.feed('AMMO', 1); a.life = 0;
+    }
+    if (a.life <= 0) { scene.remove(a.m); ammoDrops.splice(i, 1); }
+  }
+}
+/* gun displays on the wall-buy stations + mystery-box preview */
+const stationShow = [];
+for (const st of stations) if (st.type === 'gun') {
+  const m = weaponModel(st.id, .9); if (!m) continue; m.position.set(st.x, 1.45, st.z); scene.add(m); stationShow.push(m);
+  const am = weaponModel('ammo_' + WEAPONS[st.id].cls, .4, true); if (am) { am.position.set(st.x + (Math.abs(st.x) > 25 ? 0 : .9), .25, st.z + (Math.abs(st.x) > 25 ? .9 : 0)); scene.add(am); }
+}
+const boxShow = new THREE.Group(); scene.add(boxShow); let boxShowId = '';
+function updateBoxShow() {
+  const id = mbox.state === 2 ? mbox.res : mbox.state === 1 ? BOXPOOL[(performance.now() / 140 | 0) % BOXPOOL.length] : '';
+  if (id !== boxShowId) { boxShowId = id; boxShow.clear(); if (id) { const m = weaponModel(id, .8); if (m) boxShow.add(m); } }
+  const [bx, bz] = boxSpots[mbox.spot]; boxShow.position.set(bx, 1.5 + Math.sin(performance.now() / 250) * .06, bz); boxShow.rotation.y += .03; boxShow.visible = !!id;
+}
+
 /* ───────── main loop ───────── */
 const clock = new THREE.Clock(); const fwd = new THREE.Vector3();
 function frame() {
@@ -832,7 +918,7 @@ function frame() {
       if (state.wave === 0 && state.breakT <= 0) state.breakT = .01;
     }
     if (state.toSpawn === 0 && state.alive <= 0) { state.breakT -= dt; if (state.breakT <= 0) startWave(); }
-    updateBox(dt);
+    updateBox(dt); updateAmmo(dt);
     state.navT -= dt; if (state.navT <= 0 && !P.lab) { navFlood(P.x, P.z); state.navT = .3; }
     updateZombies(dt);
   } else if (state.mode === 'dead' || state.mode === 'menu') updateZombies(dt * 0);
@@ -841,6 +927,9 @@ function frame() {
   /* blood */
   for (const b of blood) if (b.life > 0) { b.life -= dt; b.v.y -= 9 * dt; b.m.position.addScaledVector(b.v, dt); if (b.life <= 0 || b.m.position.y < 0) { b.life = 0; b.m.visible = false; } }
   for (const f of flames) f.scale.set(1 + .15 * Math.sin(performance.now() / 70 + f.userData.p), .8 + .45 * Math.sin(performance.now() / 95 + f.userData.p), 1);
+  for (const t of tracers) { t.life -= dt; t.m.material.opacity = Math.max(0, t.life / .09); if (t.life <= 0) scene.remove(t.m); }
+  while (tracers.length && tracers[0].life <= 0) tracers.shift();
+  updateBoxShow(); for (const m of stationShow) m.rotation.y += dt * .8;
   /* lamps flicker */
   for (const l of lamps) l.intensity = l.userData.base * (.85 + .15 * Math.sin(performance.now() / 90 + l.userData.ph) * (Math.sin(performance.now() / 700 + l.userData.ph) > .6 ? 1.6 : .3));
 
@@ -851,7 +940,7 @@ function frame() {
   camera.rotation.set(P.pitch + P.kick * .8, P.yaw, P.dead ? .9 : 0);
   const fovT = 75 - P.ads * 22; if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
   const rl = P.reloading > 0 ? Math.sin((1 - P.reloading / P.reloadTotal) * Math.PI) : 0;
-  gun.position.set(.26 * (1 - P.ads) + bobX * (1 - P.ads), -.24 + .06 * P.ads + bobY * .6 - rl * .25, -.5 + P.kick * 2.2 + rl * .1);
+  gun.position.set(.22 * (1 - P.ads) + bobX * (1 - P.ads), -.2 + .045 * P.ads + bobY * .6 - rl * .25, -.62 + P.kick * 2.2 + rl * .1);
   gun.rotation.set(P.kick * 3 + rl * .7, 0, rl * .3);
   $('cross').style.opacity = .85 - P.ads * .5;
 
@@ -866,6 +955,6 @@ setGunModel('pistol');
 frame();
 
 /* test hook */
-window.__game = { rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
+window.__game = { setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
 </script>
 </body></html>
