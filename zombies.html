@@ -43,7 +43,7 @@
   <h1>DEAD WAVE</h1>
   <p>The dead are coming through the windows. Hold the bunker as long as you can.</p>
   <p><b>WASD</b> move · <b>Mouse</b> aim · <b>Click</b> shoot · <b>Right-click</b> aim down sights · <b>R</b> reload · <b>Shift</b> sprint<br>
-     <b>Hold E</b> repair boards (+10) &amp; buy · <b>Q / Wheel</b> swap gun · <b>Esc</b> pause</p>
+     <b>Hold E</b> repair boards (+10) &amp; buy · <b>Q / Wheel</b> swap gun · <b>V</b> third-person view · <b>Esc</b> pause</p>
   <p>Gamepad: <b>Sticks</b> move/look · <b>RT</b> shoot · <b>LT</b> aim · <b>X</b> use · <b>B</b> reload · <b>Y</b> swap · <b>Start</b> go</p>
   <p id="best" style="margin-top:18px"></p>
   <p style="font-size:30px;color:#fff;margin-top:20px">▶ CLICK TO PLAY</p>
@@ -393,6 +393,7 @@ function setGunModel(id) {
   const m = weaponModel(id, w.len);
   if (m) { gunModel = m; gun.add(m); gunProc.visible = false; flashMesh.position.set(0, .02, -w.len / 2 - .04); }
   else { gunProc.visible = true; gunBarrel.scale.z = w.len * .6; gunBarrel.position.set(0, .03, -.15 - w.len * .3); flashMesh.position.set(0, .03, -.2 - w.len * .6); }
+  setAvatarGun(id);
   const col = w.tracer || 0xffd070; flashMat.color.setHex(col); flashLight.color.setHex(w.tracer || 0xffa040);
 }
 
@@ -466,6 +467,29 @@ function zPlay(z, name, { once = false, ts = 1, fade = .2 } = {}) {
   if (z.cur === name && !once) { a.timeScale = ts; return; }
   const prev = z.acts[z.cur]; a.reset(); a.timeScale = ts; a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
   a.play(); if (prev && prev !== a) prev.fadeOut(fade); a.fadeIn(fade); z.cur = name;
+}
+/* ── the player character (assets/player/swat.glb): third person with V, and the death camera ── */
+let pModel = null, PK = .43; const pClip = {};
+try {
+  const gl = await new GLTFLoader().loadAsync('assets/player/swat.glb'); Kit.styleExternal(gl.scene);
+  for (const c of gl.animations) pClip[c.name.replace('CharacterArmature|', '').toLowerCase()] = c;
+  const probe = SU.clone(gl.scene), pm = new THREE.AnimationMixer(probe); pm.clipAction(pClip.idle_gun).play(); pm.update(.01); probe.updateMatrixWorld(true);
+  const bb = new THREE.Box3(); probe.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); bb.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+  PK = 1.8 / bb.getSize(new THREE.Vector3()).y; pModel = gl;
+} catch (e) { console.warn('player model not loaded', e); }
+const avatar = pModel ? (() => {
+  const m = SU.clone(pModel.scene); m.scale.setScalar(PK); const g = new THREE.Group(); g.add(m); let hand = null;
+  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.raycast = () => {}; } if (o.isBone && (o.userData.name === 'Wrist.R' || o.name === 'WristR')) hand = o; });
+  const mixer = new THREE.AnimationMixer(m), acts = {}; for (const k in pClip) acts[k] = mixer.clipAction(pClip[k]);
+  g.visible = false; scene.add(g); return { g, m, mixer, acts, cur: '', hand, gun: null };
+})() : null;
+function setAvatarGun(id) {
+  if (!avatar || !avatar.hand) return;
+  if (avatar.gun) avatar.hand.remove(avatar.gun);
+  const m = weaponModel(id, WEAPONS[id].len * 1.15); if (!m) return;
+  const ws = new THREE.Vector3(); avatar.hand.getWorldScale(ws); m.scale.setScalar(1 / ws.x);
+  const wrap = new THREE.Group(); wrap.add(m); wrap.rotation.set(Math.PI / 2, 0, 0); wrap.position.set(0, 0.05 / ws.x, 0);
+  avatar.hand.add(wrap); avatar.gun = wrap;
 }
 function makeZombie(scale = 1, tint = 0x6f8a5a, crawler = false) {
   if (zModel) return makeModelZombie(scale, [0xffffff, 0xd8e8d0, 0xc8d8c8, 0xe8e0d0][Math.random() * 4 | 0] * (tint === 0x7a5a4a ? 0 : 1) + (tint === 0x7a5a4a ? 0xffb8a0 : 0), crawler);
@@ -593,7 +617,7 @@ function updateZombies(dt) {
 }
 
 /* ───────── player & game state ───────── */
-const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, bob: 0, lastHit: -99, weapons: [], cur: 0, cd: 0, reloading: 0, kick: 0, ads: 0, tonic: false, hands: false, shake: 0, lab: false, labT: 0 };
+const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, bob: 0, lastHit: -99, weapons: [], cur: 0, cd: 0, reloading: 0, kick: 0, ads: 0, tonic: false, hands: false, shake: 0, lab: false, labT: 0, tp: false, shotT: 0, hitT: 0, dyaw: 0, mv: 0, mvx: 0, mvz: 0 };
 player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
 const state = {
   mode: 'menu', wave: 0, points: 0, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 0, time: 0, playing: false,
@@ -602,7 +626,7 @@ const state = {
 function newGame() {
   for (const z of zombies) { scene.remove(z.g); } zombies.length = 0;
   for (const w of windows) { w.count = 5; w.boards.forEach(b => b.visible = true); }
-  Object.assign(player, { lab: false, labT: 0, x: -24, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, lastHit: -99, cur: 0, cd: 0, reloading: 0, tonic: false, hands: false, ads: 0 });
+  Object.assign(player, { tp: false, shotT: 0, hitT: 0, mv: 0, lab: false, labT: 0, x: -24, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, lastHit: -99, cur: 0, cd: 0, reloading: 0, tonic: false, hands: false, ads: 0 });
   player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
   Object.assign(state, { power: false, navT: 0, wave: 0, points: 500, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 2, mode: 'play' });
   setGunModel('pistol');
@@ -612,12 +636,13 @@ function newGame() {
 const W = () => player.weapons[player.cur];
 function hurtPlayer(d) {
   player.hp -= d; player.lastHit = state.time; player.shake = .25; A.hurt();
+  if (avatar && player.hp > 0) { zPlay(avatar, 'hitrecieve', { once: true, ts: 1.6, fade: .08 }); player.hitT = .5; }
   $('vig').style.opacity = clamp(.4 + d / 60, .4, 1);
   setTimeout(() => $('vig').style.opacity = clamp(1 - player.hp / player.maxHp, 0, .9) * .8, 220);
   if (player.hp <= 0) die();
 }
 function die() {
-  player.dead = true; state.mode = 'dead'; A.die();
+  player.dead = true; state.mode = 'dead'; A.die(); player.dyaw = player.yaw; if (avatar) zPlay(avatar, 'death', { once: true, ts: 1, fade: .1 });
   const best = Math.max(+localStorage.getItem('deadwave_best') || 0, state.wave); localStorage.setItem('deadwave_best', best);
   $('overtxt').innerHTML = `You survived <b>${state.wave}</b> round${state.wave === 1 ? '' : 's'} · <b>${state.kills}</b> kills<br>Best: round <b>${best}</b>`;
   $('over').classList.remove('hide'); if (document.pointerLockElement) document.exitPointerLock();
@@ -664,7 +689,7 @@ function pad() {
   if (!gp) return null;
   const b = i => !!gp.buttons[i]?.pressed, v = i => gp.buttons[i]?.value || 0;
   const dz = x => Math.abs(x) < .15 ? 0 : x;
-  const cur = { rt: v(7) > .4, lt: v(6) > .4, use: b(2), reload: b(1), swap: b(3), start: b(9), sprint: b(10) };
+  const cur = { rt: v(7) > .4, lt: v(6) > .4, use: b(2), reload: b(1), swap: b(3), start: b(9), sprint: b(10), r3: b(11) };
   const e = {}; for (const k in cur) e[k] = cur[k] && !gpPrev[k]; Object.assign(gpPrev, cur);
   return { lx: dz(gp.axes[0]), ly: dz(gp.axes[1]), rx: dz(gp.axes[2]), ry: dz(gp.axes[3]), cur, e };
 }
@@ -695,7 +720,7 @@ function fire() {
   const w = W(), d = dfn(w);
   if (player.cd > 0 || player.reloading) return;
   if (w.mag <= 0) { if (w.reserve > 0) startReload(); else { A.empty(); player.cd = .3; } return; }
-  w.mag--; player.cd = d.rate; player.kick = d.kick; A.shot(d.snd);
+  w.mag--; player.cd = d.rate; player.kick = d.kick; player.shotT = .3; A.shot(d.snd);
   flashMesh.visible = true; flashLight.intensity = 40; setTimeout(() => { flashMesh.visible = false; flashLight.intensity = 0; }, 45);
   const targets = statics.slice(); for (const z of zombies) if (z.alive) targets.push(z.g);
   const spread = d.spread * (1 - player.ads * .65);
@@ -877,7 +902,7 @@ function frame() {
     resolve(P, .4);
     if (P.lab) { P.x = clamp(P.x, LAB.x - 6.3, LAB.x + 6.3); P.z = clamp(P.z, -6.3, 6.3); P.labT -= dt; if (P.labT <= 0) teleport(false); }
     else { P.x = clamp(P.x, -LIMX, LIMX); P.z = clamp(P.z, -LIMZ, LIMZ); }
-    P.bob += ml * dt * (sprint ? 12 : 8);
+    P.bob += ml * dt * (sprint ? 12 : 8); P.mv = ml; P.mvx = mx; P.mvz = mz;
     /* weapons */
     const w = W(), d = dfn(w);
     P.cd -= dt; P.kick = Math.max(0, P.kick - dt * .5);
@@ -889,6 +914,7 @@ function frame() {
     const trig = fireHeld || gp?.cur.rt;
     if (trig && (d.auto || fireEdge || gp?.e.rt) && !sprint) fire();
     fireEdge = false;
+    if ((edge.KeyV || gp?.e.r3) && avatar) P.tp = !P.tp;
     if (edge.KeyR || gp?.e.reload) startReload();
     if (edge.KeyQ || gp?.e.swap) swapWeapon();
     interact(dt, keys.KeyE || gp?.cur.use, edge.KeyE || gp?.e.use);
@@ -921,8 +947,31 @@ function frame() {
   /* camera + viewmodel */
   const P = player, bobY = Math.sin(P.bob) * .035, bobX = Math.cos(P.bob * .5) * .02;
   const sh = P.shake > 0 ? (P.shake -= dt, P.shake) : 0;
-  camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.7 + bobY + (P.dead ? -1.1 : 0), P.z + rand(-1, 1) * sh * .15);
-  camera.rotation.set(P.pitch + P.kick * .8, P.yaw, P.dead ? .9 : 0);
+  const third = !!avatar && (P.tp || P.dead);
+  if (avatar) {
+    avatar.g.visible = third; gun.visible = !third;
+    if (third) {
+      P.shotT -= dt; P.hitT -= dt;
+      if (!P.dead && P.hitT <= 0) {
+        const mvf = P.mv > .1, fwd = Math.abs(P.mvz) >= Math.abs(P.mvx);
+        if (P.shotT > 0) zPlay(avatar, mvf ? 'run_shoot' : 'idle_gun_shoot', { ts: 1.3 });
+        else if (!mvf) zPlay(avatar, 'idle_gun_pointing');
+        else if (P.ads > .5) zPlay(avatar, 'walk', { ts: 1.1 });
+        else zPlay(avatar, fwd ? (P.mvz < 0 ? 'run' : 'run_back') : (P.mvx < 0 ? 'run_left' : 'run_right'), { ts: 1 });
+      }
+      avatar.mixer.update(dt); avatar.g.position.set(P.x, 0, P.z); avatar.g.rotation.y = (P.dead ? P.dyaw : P.yaw) + Math.PI;
+      if (P.dead) { P.dyaw += dt * .35; const d = 3.4, y = P.dyaw; camera.position.set(P.x + Math.sin(y) * d, 1.8, P.z + Math.cos(y) * d); camera.lookAt(P.x, .6, P.z); }
+      else {
+        const d = 2.7 - P.ads * 1.2, cx = Math.cos(P.yaw), cz = -Math.sin(P.yaw);
+        camera.position.set(clamp(P.x + Math.sin(P.yaw) * d + cx * .6, -LIMX - .5, LIMX + .5), 1.85 + Math.sin(P.pitch) * -1.2, clamp(P.z + Math.cos(P.yaw) * d + cz * .6, -LIMZ - .5, LIMZ + .5));
+        camera.rotation.set(P.pitch + P.kick * .8, P.yaw, 0);
+      }
+    }
+  }
+  if (!third) {
+    camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.7 + bobY, P.z + rand(-1, 1) * sh * .15);
+    camera.rotation.set(P.pitch + P.kick * .8, P.yaw, 0);
+  }
   const fovT = 75 - P.ads * 22; if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
   const rl = P.reloading > 0 ? Math.sin((1 - P.reloading / P.reloadTotal) * Math.PI) : 0;
   gun.position.set(.22 * (1 - P.ads) + bobX * (1 - P.ads), -.2 + .045 * P.ads + bobY * .6 - rl * .25, -.62 + P.kick * 2.2 + rl * .1);
@@ -940,6 +989,6 @@ setGunModel('pistol');
 frame();
 
 /* test hook */
-window.__game = { setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
+window.__game = { die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
 </script>
 </body></html>

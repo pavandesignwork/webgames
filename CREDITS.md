@@ -9,3 +9,4 @@
 - Everything else (the old placeholder characters, raft, course, obstacles, game code) was made for this project.
 
 - Map, props, houses and city buildings: Building Kit, City Kit, Suburban Houses Pack and Furniture Kit (`assets/kit/`). The zombie and all guns are re-painted at load time from the Building Kit colour palette (`kit.js`) so everything shares one look. Check each pack's licence before publishing.
+- Player character: Swat from the Ultimate Modular Men Pack (`assets/player/swat.glb`), re-painted into the Building Kit palette. Check the pack's licence before publishing.
