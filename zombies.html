@@ -43,7 +43,7 @@
   <h1>DEAD WAVE</h1>
   <p>The dead are coming through the windows. Hold the bunker as long as you can.</p>
   <p><b>WASD</b> move · <b>Mouse</b> aim · <b>Click</b> shoot · <b>Right-click</b> aim down sights · <b>R</b> reload · <b>Shift</b> sprint<br>
-     <b>Hold E</b> repair boards (+10) &amp; buy · <b>Q / Wheel</b> swap gun · <b>V</b> third-person view · <b>Esc</b> pause</p>
+     <b>Hold E</b> repair boards (+10) &amp; buy · <b>Q / Wheel</b> swap gun · <b>Esc</b> pause</p>
   <p>Gamepad: <b>Sticks</b> move/look · <b>RT</b> shoot · <b>LT</b> aim · <b>X</b> use · <b>B</b> reload · <b>Y</b> swap · <b>Start</b> go</p>
   <p id="best" style="margin-top:18px"></p>
   <p style="font-size:30px;color:#fff;margin-top:20px">▶ CLICK TO PLAY</p>
@@ -479,10 +479,16 @@ try {
 } catch (e) { console.warn('player model not loaded', e); }
 const avatar = pModel ? (() => {
   const m = SU.clone(pModel.scene); m.scale.setScalar(PK); const g = new THREE.Group(); g.add(m); let hand = null;
-  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.raycast = () => {}; } if (o.isBone && (o.userData.name === 'Wrist.R' || o.name === 'WristR')) hand = o; });
+  m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.raycast = () => {}; o.material = o.material.clone(); } if (o.isBone && (o.userData.name === 'Wrist.R' || o.name === 'WristR')) hand = o; });
   const mixer = new THREE.AnimationMixer(m), acts = {}; for (const k in pClip) acts[k] = mixer.clipAction(pClip[k]);
-  g.visible = false; scene.add(g); return { g, m, mixer, acts, cur: '', hand, gun: null };
+  const bone = n => { let r = null; m.traverse(o => { if (o.isBone && (o.name === n || o.userData.name === n)) r = o; }); return r; };
+  g.visible = false; scene.add(g);
+  const lower = []; m.traverse(o => { if (o.isMesh && /(_Legs|_Feet|_Head)$/.test(o.name)) lower.push(o); });
+  return { g, m, mixer, acts, cur: '', hand, gun: null, lower };
 })() : null;
+
+renderer.localClippingEnabled = true;
+const fpsClip = new THREE.Plane(), _cf = new THREE.Vector3(), _cp = new THREE.Vector3();
 function setAvatarGun(id) {
   if (!avatar || !avatar.hand) return;
   if (avatar.gun) avatar.hand.remove(avatar.gun);
@@ -490,6 +496,7 @@ function setAvatarGun(id) {
   const ws = new THREE.Vector3(); avatar.hand.getWorldScale(ws); m.scale.setScalar(1 / ws.x);
   const wrap = new THREE.Group(); wrap.add(m); wrap.rotation.set(Math.PI / 2, 0, 0); wrap.position.set(0, 0.05 / ws.x, 0);
   avatar.hand.add(wrap); avatar.gun = wrap;
+  flashMesh.parent?.remove(flashMesh); m.add(flashMesh); flashMesh.scale.setScalar(ws.x); flashMesh.position.set(0, .02, -WEAPONS[id].len * 1.15 / 2 - .05);   // muzzle flash rides on the gun
 }
 function makeZombie(scale = 1, tint = 0x6f8a5a, crawler = false) {
   if (zModel) return makeModelZombie(scale, [0xffffff, 0xd8e8d0, 0xc8d8c8, 0xe8e0d0][Math.random() * 4 | 0] * (tint === 0x7a5a4a ? 0 : 1) + (tint === 0x7a5a4a ? 0xffb8a0 : 0), crawler);
@@ -689,7 +696,7 @@ function pad() {
   if (!gp) return null;
   const b = i => !!gp.buttons[i]?.pressed, v = i => gp.buttons[i]?.value || 0;
   const dz = x => Math.abs(x) < .15 ? 0 : x;
-  const cur = { rt: v(7) > .4, lt: v(6) > .4, use: b(2), reload: b(1), swap: b(3), start: b(9), sprint: b(10), r3: b(11) };
+  const cur = { rt: v(7) > .4, lt: v(6) > .4, use: b(2), reload: b(1), swap: b(3), start: b(9), sprint: b(10) };
   const e = {}; for (const k in cur) e[k] = cur[k] && !gpPrev[k]; Object.assign(gpPrev, cur);
   return { lx: dz(gp.axes[0]), ly: dz(gp.axes[1]), rx: dz(gp.axes[2]), ry: dz(gp.axes[3]), cur, e };
 }
@@ -914,7 +921,6 @@ function frame() {
     const trig = fireHeld || gp?.cur.rt;
     if (trig && (d.auto || fireEdge || gp?.e.rt) && !sprint) fire();
     fireEdge = false;
-    if ((edge.KeyV || gp?.e.r3) && avatar) P.tp = !P.tp;
     if (edge.KeyR || gp?.e.reload) startReload();
     if (edge.KeyQ || gp?.e.swap) swapWeapon();
     interact(dt, keys.KeyE || gp?.cur.use, edge.KeyE || gp?.e.use);
@@ -947,29 +953,34 @@ function frame() {
   /* camera + viewmodel */
   const P = player, bobY = Math.sin(P.bob) * .035, bobX = Math.cos(P.bob * .5) * .02;
   const sh = P.shake > 0 ? (P.shake -= dt, P.shake) : 0;
-  const third = !!avatar && (P.tp || P.dead);
+  const third = !!avatar && P.dead;                       // only the death camera leaves first person
   if (avatar) {
-    avatar.g.visible = third; gun.visible = !third;
-    if (third) {
-      P.shotT -= dt; P.hitT -= dt;
-      if (!P.dead && P.hitT <= 0) {
-        const mvf = P.mv > .1, fwd = Math.abs(P.mvz) >= Math.abs(P.mvx);
-        if (P.shotT > 0) zPlay(avatar, mvf ? 'run_shoot' : 'idle_gun_shoot', { ts: 1.3 });
-        else if (!mvf) zPlay(avatar, 'idle_gun_pointing');
-        else if (P.ads > .5) zPlay(avatar, 'walk', { ts: 1.1 });
-        else zPlay(avatar, fwd ? (P.mvz < 0 ? 'run' : 'run_back') : (P.mvx < 0 ? 'run_left' : 'run_right'), { ts: 1 });
-      }
-      avatar.mixer.update(dt); avatar.g.position.set(P.x, 0, P.z); avatar.g.rotation.y = (P.dead ? P.dyaw : P.yaw) + Math.PI;
-      if (P.dead) { P.dyaw += dt * .35; const d = 3.4, y = P.dyaw; camera.position.set(P.x + Math.sin(y) * d, 1.8, P.z + Math.cos(y) * d); camera.lookAt(P.x, .6, P.z); }
-      else {
-        const d = 2.7 - P.ads * 1.2, cx = Math.cos(P.yaw), cz = -Math.sin(P.yaw);
-        camera.position.set(clamp(P.x + Math.sin(P.yaw) * d + cx * .6, -LIMX - .5, LIMX + .5), 1.85 + Math.sin(P.pitch) * -1.2, clamp(P.z + Math.cos(P.yaw) * d + cz * .6, -LIMZ - .5, LIMZ + .5));
-        camera.rotation.set(P.pitch + P.kick * .8, P.yaw, 0);
-      }
+    avatar.g.visible = true; gun.visible = !avatar.hand;    // the body + gun in hand are the first-person view
+    P.shotT -= dt; P.hitT -= dt;
+    if (!P.dead && P.hitT <= 0) {
+      const mvf = P.mv > .1, fwd = Math.abs(P.mvz) >= Math.abs(P.mvx);
+      if (P.reloading > 0) zPlay(avatar, 'interact', { ts: 1.4 });
+      else if (P.shotT > 0) zPlay(avatar, mvf ? 'run_shoot' : 'idle_gun_shoot', { ts: 1.3 });
+      else if (!mvf) zPlay(avatar, 'idle_gun_pointing');
+      else if (P.ads > .5) zPlay(avatar, 'walk', { ts: 1.1 });
+      else zPlay(avatar, fwd ? (P.mvz < 0 ? 'run' : 'run_back') : (P.mvx < 0 ? 'run_left' : 'run_right'), { ts: 1 });
+    }
+    avatar.mixer.update(dt);
+    if (!third) {                                            // first person: the body hangs from the camera, so arms + gun are always in view
+      if (avatar.g.parent !== camera) camera.add(avatar.g);
+      avatar.g.position.set(.3, -1.6, -.06); avatar.g.rotation.set(0, Math.PI, 0);
+      camera.updateMatrixWorld(); _cf.set(0, 0, -1).transformDirection(camera.matrixWorld); camera.getWorldPosition(_cp).addScaledVector(_cf, .32); fpsClip.setFromNormalAndCoplanarPoint(_cf, _cp);
+      avatar.m.traverse(o => { if (o.isMesh) o.material.clippingPlanes = [fpsClip]; });          // cut away the torso right in front of the eyes
+      for (const o of avatar.lower) o.visible = false;
+    } else {                                                 // death camera: show the whole body in the world
+      if (avatar.g.parent !== scene) scene.add(avatar.g);
+      for (const o of avatar.lower) o.visible = true; avatar.m.traverse(o => { if (o.isMesh) o.material.clippingPlanes = []; });
+      avatar.g.position.set(P.x, 0, P.z); avatar.g.rotation.set(0, P.dyaw + Math.PI, 0);
+      P.dyaw += dt * .35; const d = 3.4, y = P.dyaw; camera.position.set(P.x + Math.sin(y) * d, 1.8, P.z + Math.cos(y) * d); camera.lookAt(P.x, .6, P.z);
     }
   }
   if (!third) {
-    camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.7 + bobY, P.z + rand(-1, 1) * sh * .15);
+    camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.66 + (avatar ? 0 : bobY), P.z + rand(-1, 1) * sh * .15);
     camera.rotation.set(P.pitch + P.kick * .8, P.yaw, 0);
   }
   const fovT = 75 - P.ads * 22; if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
