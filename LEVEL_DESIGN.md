@@ -59,9 +59,21 @@ Nine areas on a 2 m module, in three rows and three columns. The middle is a **r
 | Walk start → first window | 8 m | **~14 m** (start moved to x = −25) |
 | Walk start → ring / far windows | 14 m / 52 m | 20 m / up to ~78 m |
 
+### v3 pass: lessons from a zombies-map walkthrough video
+The reference clip (a factory-style zombies map, first-person walkthrough) was used for **feel and structure only**; the layout here is our own. What we took from it:
+
+| Seen in the clip | What we did |
+|---|---|
+| Lots of height: stairs, gratings, catwalks | **Height field** (`groundH`) with 4 raised decks + stairs: two 1.2 m loading docks in the courtyards, two 1.5 m gantries in the hangar and garage. Player, zombies, nav, shooting and ammo drops all understand height. Cliff edges can't be climbed; stairs can. |
+| Tight, machine-filled rooms | Cover moved around the decks; more cover still to add (see to-do). |
+| Warm interior light, cold blue outside, glowing machine landmark | A blue-glowing **reactor** in the generator hall with a blue lamp over it. |
+| Wall guns shown as white outlines | Not done yet. |
+
+Rules for decks: no floors stacked over floors (keeps nav 2D + height); 2.2 m of stairs per metre of rise (slope ≈ 0.45); never put a deck over a window, door or teleporter; zombies path up and down by stairs only, and can only hit you if their height is within 1 m of yours.
+
 ### Still to do in the blockout
 1. Add more cover (or partial walls) to reach 20–30 % and ≲ 20 m sightlines in every room.
 2. Break the strict 3 × 3 grid with alcoves / angled corners so rooms stop reading as rectangles.
-3. Add a raised platform with stairs (needs a height system in movement and nav).
+3. More raised areas that connect over/around rooms (catwalks); decks are only islands for now.
 4. Playtest door prices and zone order (500 → 1500) and the three-teleporter flow.
 5. Re-measure after every change before touching art.

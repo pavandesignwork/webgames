@@ -134,7 +134,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 scene.add(new THREE.HemisphereLight(0x5a6c9a, 0x1a1410, 0.75));
 const moon = new THREE.DirectionalLight(0x8899cc, 0.55); moon.position.set(-20, 40, 10); scene.add(moon);
 const lamps = [];
-for (const [x, z, c] of [[-27, 0, 0xffa050], [0, 0, 0xffc080], [27, 0, 0x80ffa0], [-27, -20, 0xff8a50], [27, -20, 0x80ffa0], [-27, 20, 0x66aaff], [27, 20, 0xffb060], [0, -20, 0xffc080], [0, 20, 0xffc080]]) {
+for (const [x, z, c] of [[-27, 0, 0xffa050], [0, 0, 0xffc080], [27, 0, 0x80ffa0], [-27, -20, 0xff8a50], [27, -20, 0x5a9bff], [-27, 20, 0x66aaff], [27, 20, 0xffb060], [0, -20, 0xffc080], [0, 20, 0xffc080]]) {
   const l = new THREE.PointLight(c, 22, 20, 1.6); l.position.set(x, 2.1, z); l.userData.base = 22; l.userData.ph = Math.random() * 9; scene.add(l); lamps.push(l);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 8), new THREE.MeshBasicMaterial({ color: c })); bulb.position.copy(l.position); scene.add(bulb);
 }
@@ -230,6 +230,40 @@ function addDoor(alongX, c, at, cost, zones) {                  // a buyable cor
   scene.add(lab);
   doors.push({ cost, zones, alongX, x: alongX ? at : c, z: alongX ? c : at, mesh, col, box, lab, open: false });
 }
+/* ───── raised decks: a height field, so the nav grid stays 2D + height (no floors stacked on floors) ───── */
+const platforms = [];
+function groundH(x, z) {
+  let h = 0;
+  for (const p of platforms) {
+    if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) h = Math.max(h, p.h);
+    else for (const r of p.ramps) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) {
+      const t = r.dir === '+x' ? (x - r.x0) / (r.x1 - r.x0) : r.dir === '-x' ? (r.x1 - x) / (r.x1 - r.x0) : r.dir === '+z' ? (z - r.z0) / (r.z1 - r.z0) : (r.z1 - z) / (r.z1 - r.z0);
+      h = Math.max(h, p.h * t);
+    }
+  }
+  return h;
+}
+function addDeck(x0, z0, x1, z1, h, sides) {                 // sides = which edges get stairs (3 m wide, 2.2 m long per metre of rise)
+  const L = h * 2.2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, p = { x0, z0, x1, z1, h, ramps: [], steps: [] };
+  for (const sd of sides) p.ramps.push(sd === 'W' ? { x0: x0 - L, x1: x0, z0: cz - 1.5, z1: cz + 1.5, dir: '+x' } : sd === 'E' ? { x0: x1, x1: x1 + L, z0: cz - 1.5, z1: cz + 1.5, dir: '-x' } : sd === 'N' ? { x0: cx - 1.5, x1: cx + 1.5, z0: z0 - L, z1: z0, dir: '+z' } : { x0: cx - 1.5, x1: cx + 1.5, z0: z1, z1: z1 + L, dir: '-z' });
+  platforms.push(p);
+  const blk = new THREE.Mesh(pbox(x1 - x0, h - .1, z1 - z0, 0x6d7288), kitMat); blk.position.set(cx, (h - .1) / 2, cz); scene.add(blk);
+  for (let x = x0 + 1; x < x1; x += 2) for (let z = z0 + 1; z < z1; z += 2) put('b_floor', x, h - .1, z);
+  addCol(cx, cz, x1 - x0, z1 - z0, false, h, 'deck');
+  for (const r of p.ramps) {
+    const n = Math.ceil(h / .22), horiz = r.dir === '+x' || r.dir === '-x', len = horiz ? r.x1 - r.x0 : r.z1 - r.z0;
+    for (let i = 0; i < n; i++) {
+      const hi = (i + 1) * h / n, a = (i + .5) / n * len, along = (r.dir === '+x' || r.dir === '+z') ? a : len - a;
+      const w = horiz ? len / n : 3, d = horiz ? 3 : len / n, x = horiz ? r.x0 + along : (r.x0 + r.x1) / 2, z = horiz ? (r.z0 + r.z1) / 2 : r.z0 + along;
+      const st = new THREE.Mesh(pbox(w, hi, d, 0x8a8fa8), kitMat); st.position.set(x, hi / 2, z); scene.add(st); p.steps.push([w, hi, d, x, z]);
+    }
+  }
+  const rail = (x, z, w, d) => { const m = new THREE.Mesh(pbox(w, .45, d, 0x9aa0b8), kitMat); m.position.set(x, h + .22, z); scene.add(m); };
+  if (!sides.includes('N')) rail(cx, z0 + .1, x1 - x0, .2); if (!sides.includes('S')) rail(cx, z1 - .1, x1 - x0, .2);
+  if (!sides.includes('W')) rail(x0 + .1, cz, .2, z1 - z0); if (!sides.includes('E')) rail(x1 - .1, cz, .2, z1 - z0);
+}
+addDeck(-34, -10, -26, -4, 1.2, ['E']); addDeck(26, 4, 34, 10, 1.2, ['W']);          // loading docks in the two courtyards
+addDeck(-4, -24, 4, -18, 1.5, ['W', 'E']); addDeck(-4, 18, 4, 24, 1.5, ['W', 'E']);   // gantries in the hangar and the garage
 /* areas: [name, zone, x0, z0, x1, z1, roofed] */
 const areas = [
   ['WEST COURTYARD · start', 0, -40, -12, -14, 12, false], ['FURNACE ROOM', 1, -40, -28, -14, -12, true], ['HANGAR', 1, -14, -28, 14, -12, true], ['GENERATORS', 5, 14, -28, 40, -12, true],
@@ -260,26 +294,29 @@ for (let x = -7; x <= 7; x += 2) for (let z = -5; z <= 5; z += 2) put('b_roof_fl
 /* cover and set-dressing per area: [piece, x, z, height, rotation] */
 const cover = [
   // west courtyard
-  ['f_cardboard_box_closed', -30, -5, 1.3, 0], ['f_cardboard_box_closed', -30, 5, 1.3, .3], ['f_bench', -22, -8, 1, 0], ['f_bench', -22, 8, 1, 0], ['f_table', -20, 0, 1, Math.PI / 2],
+  ['f_cardboard_box_closed', -30, 9, 1.3, 0], ['f_cardboard_box_closed', -30, 5, 1.3, .3], ['f_bench', -18, -8, 1, 0], ['f_bench', -22, 8, 1, 0], ['f_table', -20, 0, 1, Math.PI / 2],
   // furnace room
   ['f_kitchen_stove', -36, -15, 1.4, 0], ['f_kitchen_stove', -36, -25, 1.4, 0], ['f_kitchen_stove', -20, -26, 1.4, 0], ['f_cardboard_box_closed', -22, -16, 1.4, .2], ['f_bench', -32, -26, 1, 0],
   // hangar
-  ['f_cardboard_box_closed', -6, -18, 1.6, 0], ['f_cardboard_box_closed', -3, -18, 1.6, .3], ['f_bookcase_closed_wide', 8, -18, 1.8, 0], ['f_table', 4, -24, 1, 0], ['f_washer', -10, -25, 1.5, 0], ['f_bookcase_closed', 10, -26, 1.9, 0],
+  ['f_cardboard_box_closed', -9, -15, 1.6, 0], ['f_cardboard_box_closed', 9, -15, 1.6, .3], ['f_bookcase_closed_wide', 11, -19, 1.8, 0], ['f_washer', -10, -25, 1.5, 0], ['f_bookcase_closed', 10, -26, 1.9, 0],
   // generators
   ['f_washer', 20, -16, 1.5, 0], ['f_dryer', 36, -16, 1.5, 0], ['f_washer', 24, -24, 1.5, 0], ['f_dryer', 38, -24, 1.5, 0], ['f_kitchen_fridge_large', 17, -14, 1.9, 0],
   // the ring
   ['f_bench', -4, -8, 1, 0], ['f_bench', 4, 8, 1, 0], ['f_cardboard_box_closed', -11, 4, 1.2, 0], ['f_cardboard_box_closed', 11, -4, 1.2, 0],
   // east courtyard
-  ['f_cardboard_box_closed', 30, -5, 1.3, 0], ['f_cardboard_box_closed', 30, 5, 1.3, .3], ['f_bench', 22, -8, 1, 0], ['f_bench', 22, 8, 1, 0], ['f_table', 20, 0, 1, Math.PI / 2],
+  ['f_cardboard_box_closed', 30, -5, 1.3, 0], ['f_cardboard_box_closed', 30, -9, 1.3, .3], ['f_bench', 22, -8, 1, 0], ['f_bench', 18, 8, 1, 0], ['f_table', 20, 0, 1, Math.PI / 2],
   // animal lab
   ['f_desk', -36, 16, 1, 0], ['f_desk', -36, 24, 1, 0], ['f_table', -22, 22, 1, 0], ['f_bookcase_closed_wide', -20, 14, 1.8, 0], ['f_cardboard_box_closed', -24, 26, 1.3, 0],
   // garage
-  ['f_washer', -10, 25, 1.5, 0], ['f_dryer', 10, 25, 1.5, 0], ['f_lounge_sofa', -6, 18, 1, 0], ['f_lounge_sofa', 6, 21, 1, Math.PI], ['f_table', 0, 22, 1, 0],
+  ['f_washer', -10, 25, 1.5, 0], ['f_dryer', 10, 25, 1.5, 0], ['f_lounge_sofa', -6, 16, 1, 0], ['f_lounge_sofa', 10, 16, 1, Math.PI], ['f_table', -11, 20, 1, 0],
   // workshop
   ['f_bench', 22, 24, 1, 0], ['f_table', 36, 16, 1, 0], ['f_bookcase_closed_wide', 38, 24, 1.8, Math.PI / 2], ['f_cardboard_box_closed', 20, 15, 1.3, 0], ['f_bench', 28, 26, 1, 0],
 ];
 for (const [k, x, z, h, ry] of cover) prop(k, x, z, h, ry);
 for (const [x, z] of [[-11, -9], [11, -9], [-11, 9], [11, 9], [-28, 0], [28, 0], [0, -20], [0, 20]]) { put('b_column_wide', x, 0, z); addCol(x, z, .7, .7, true, WALLH); }
+{ const rx = 26, rz = -18; const body = new THREE.Mesh(Kit.paintGeo(new THREE.CylinderGeometry(1.1, 1.3, 2.4, 14), 0x6d7288), kitMat); body.position.set(rx, 1.2, rz); scene.add(body);
+  for (const y of [.6, 1.2, 1.8]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, .08, 8, 24), new THREE.MeshBasicMaterial({ color: 0x5aa0ff })); ring.rotation.x = Math.PI / 2; ring.position.set(rx, y, rz); scene.add(ring); }
+  addCol(rx, rz, 2.2, 2.2, true, 2.4, 'prop'); }
 /* three teleporter pads (A furnace · B generators · C animal lab) and the way out of the core */
 const padGeo = new THREE.CylinderGeometry(1.3, 1.3, .12, 24);
 for (const [id, x, z] of [['A', -30, -19], ['B', 30, -19], ['C', -30, 19]]) {
@@ -307,7 +344,7 @@ for (const s of stations) {
   const lab = label(nm, s.type === 'gun' ? '#7dff9a' : s.css); lab.position.set(s.x, tall ? 2.15 : 1.75, s.z); scene.add(lab);
 }
 /* mystery box */
-const boxSpots = [[-36, 10], [0, -24], [30, 16]];
+const boxSpots = [[-36, 10], [-11, -21], [30, 16]];
 const mbox = { spot: 0, state: 0, t: 0, res: null, uses: 0 };
 const mboxMesh = Kit.piece('f_cardboard_box_open', { height: 1.1, centre: true }); mboxMesh.position.set(boxSpots[0][0], 0, boxSpots[0][1]); scene.add(mboxMesh);
 const mboxGlow = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .05, 20), new THREE.MeshBasicMaterial({ color: 0x6f8bff, transparent: true, opacity: .5 })); mboxGlow.position.set(boxSpots[0][0], .05, boxSpots[0][1]); scene.add(mboxGlow);
@@ -317,13 +354,13 @@ function moveBox(i) { mbox.spot = i; const [x, z] = boxSpots[i]; mboxMesh.positi
 
 /* zombie navigation: 1m grid, flood-filled from the player */
 const NW = XL * 2, NH = ZL * 2;
-const navBlocked = new Uint8Array(NW * NH), navDist = new Int32Array(NW * NH), navQ = new Int32Array(NW * NH);
+const navH = new Float32Array(NW * NH), navBlocked = new Uint8Array(NW * NH), navDist = new Int32Array(NW * NH), navQ = new Int32Array(NW * NH);
 const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 function buildNav() {
   for (let iz = 0; iz < NH; iz++) for (let ix = 0; ix < NW; ix++) {
     const cx = -XL + ix + .5, cz = -ZL + iz + .5; let bl = 0;
     for (const b of boxes) if (Math.abs(cx - b.x) < b.hw + .55 && Math.abs(cz - b.z) < b.hd + .55) { bl = 1; break; }
-    navBlocked[iz * NW + ix] = bl;
+    navBlocked[iz * NW + ix] = bl; navH[iz * NW + ix] = groundH(cx, cz);
   }
 }
 function navFlood(px, pz) {
@@ -334,7 +371,7 @@ function navFlood(px, pz) {
     const i = navQ[h++], ix = i % NW, iz = i / NW | 0, d = navDist[i];
     for (const [dx, dz] of NB) {
       const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= NW || nz >= NH) continue;
-      const j = nz * NW + nx; if (navDist[j] >= 0 || navBlocked[j]) continue;
+      const j = nz * NW + nx; if (navDist[j] >= 0 || navBlocked[j] || Math.abs(navH[j] - navH[i]) > (dx && dz ? .78 : .55)) continue;
       if (dx && dz && (navBlocked[iz * NW + nx] || navBlocked[nz * NW + ix])) continue;
       navDist[j] = d + 1; navQ[t++] = j;
     }
@@ -345,7 +382,7 @@ function navStep(z) {
   let best = -1, bd = navDist[i] >= 0 ? navDist[i] : 1e9;
   for (const [dx, dz] of NB) {
     const nx = ix + dx, nz = iz + dz; if (nx < 0 || nz < 0 || nx >= NW || nz >= NH) continue;
-    const j = nz * NW + nx; if (navBlocked[j] || navDist[j] < 0) continue;
+    const j = nz * NW + nx; if (navBlocked[j] || navDist[j] < 0 || Math.abs(navH[j] - navH[i]) > (dx && dz ? .78 : .55)) continue;
     if (dx && dz && (navBlocked[iz * NW + nx] || navBlocked[nz * NW + ix])) continue;
     if (navDist[j] < bd) { bd = navDist[j]; best = j; }
   }
@@ -421,9 +458,10 @@ const artRoot = new THREE.Group(); scene.add(artRoot);
   } }
 const greyRoot = new THREE.Group(); greyRoot.visible = false; scene.add(greyRoot);
 const gmat = c => new THREE.MeshLambertMaterial({ color: c });
-const GM = { wall: gmat(0x727982), prop: gmat(0x9ba2ac), door: gmat(0xe08a2e), 'st-gun': gmat(0x3fbf66), 'st-perk': gmat(0x3f82f0), 'st-power': gmat(0xe6c230), 'st-pap': gmat(0xa458e6), box: gmat(0x6f8bff) };
+const GM = { wall: gmat(0x727982), prop: gmat(0x9ba2ac), door: gmat(0xe08a2e), 'st-gun': gmat(0x3fbf66), 'st-perk': gmat(0x3f82f0), 'st-power': gmat(0xe6c230), 'st-pap': gmat(0xa458e6), box: gmat(0x6f8bff), deck: gmat(0x8fb4cf) };
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x1c2026 });
 for (const m of statics) { const g = new THREE.Mesh(m.geometry, GM[m.userData.kind] || GM.prop); g.position.copy(m.position); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), edgeMat)); greyRoot.add(g); m.userData.grey = g; }
+for (const pl of platforms) for (const [w, hi, d, x, z] of pl.steps) { const g = new THREE.Mesh(new THREE.BoxGeometry(w, hi, d), GM.deck); g.position.set(x, hi / 2, z); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(g.geometry), edgeMat)); greyRoot.add(g); }
 const gridTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 500, 500);
   g.strokeStyle = '#c3c8cf'; g.lineWidth = 2; for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(i * 100, 0); g.lineTo(i * 100, 500); g.moveTo(0, i * 100); g.lineTo(500, i * 100); g.stroke(); }
   g.strokeStyle = '#6c737c'; g.lineWidth = 6; g.strokeRect(0, 0, 500, 500);
@@ -477,7 +515,7 @@ function applyView() {
 }
 const roomAt = (x, z) => { if (Math.abs(x) < 8 && Math.abs(z) < 6) return 'MAINFRAME CORE'; const a = areas.find(a => x >= a[2] && x <= a[4] && z >= a[3] && z <= a[5]); return a ? a[0] : 'OUTSIDE'; };
 $('legend').innerHTML = '<b>GREYBOX</b> · grid square = 1 m · bold = 5 m · figures are 1.8 m<br>' +
-  [['#727982', 'wall'], ['#9ba2ac', 'cover / prop'], ['#e08a2e', 'buyable door'], ['#ff3030', 'zombie entry + spawn'], ['#3fbf66', 'wall-buy gun'], ['#3f82f0', 'perk'], ['#e6c230', 'power'], ['#a458e6', 'upgrade'], ['#6f8bff', 'mystery box']].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join('<br>') +
+  [['#727982', 'wall'], ['#9ba2ac', 'cover / prop'], ['#e08a2e', 'buyable door'], ['#ff3030', 'zombie entry + spawn'], ['#3fbf66', 'wall-buy gun'], ['#3f82f0', 'perk'], ['#e6c230', 'power'], ['#a458e6', 'upgrade'], ['#6f8bff', 'mystery box'], ['#8fb4cf', 'raised deck + stairs']].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join('<br>') +
   '<br><span style="opacity:.8">G art/grey · M map · N nav overlay</span><div id="dbg"></div>';
 let greyAcc = 0, dbgT = 0;
 function greyTick(dt, P) {
@@ -643,7 +681,7 @@ function spawnZombie() {
   Object.assign(z, {
     alive: true, hp: (brute ? 2.4 : crawler ? .6 : 1) * hpBase, brute, speed: baseSpeed * rand(.75, 1.15) * (brute ? .8 : crawler ? .85 : 1),
     state: 'toWindow', win: w, ax: w.ox + tx * rand(-.9, .9), az: w.oz + tz * rand(-.9, .9),
-    x: o.x, z: o.z, tearT: 0, atk: 0, phase: rand(0, 9), dying: 0, groanT: rand(2, 8), stuck: 0, side: 0, sideT: 0, ph: 0,
+    x: o.x, z: o.z, gy: 0, tearT: 0, atk: 0, phase: rand(0, 9), dying: 0, groanT: rand(2, 8), stuck: 0, side: 0, sideT: 0, ph: 0,
   });
   z.g.userData.zombie = z; zombies.push(z); state.alive++;
 }
@@ -695,7 +733,7 @@ function updateZombies(dt) {
     } else {
       tx = P.x; tz = P.z;
       if (P.lab) moving = false;
-      else if (Math.hypot(P.x - z.x, P.z - z.z) > 2.4) { const n = navStep(z); if (n) { tx = n[0]; tz = n[1]; } }
+      else if (Math.hypot(P.x - z.x, P.z - z.z) > 2.4 || Math.abs(P.gy - z.gy) > .6) { const n = navStep(z); if (n) { tx = n[0]; tz = n[1]; } }
     }
 
     if (moving) {
@@ -705,7 +743,7 @@ function updateZombies(dt) {
       if (!stop) {
         const px = z.x, pz = z.z;
         z.x += dx * spd * dt; z.z += dz * spd * dt;
-        if (z.state === 'chase') { resolve(z, .45); z.x = clamp(z.x, -LIMX, LIMX); z.z = clamp(z.z, -LIMZ, LIMZ); }
+        if (z.state === 'chase') { resolve(z, .45); z.x = clamp(z.x, -LIMX, LIMX); z.z = clamp(z.z, -LIMZ, LIMZ); if (groundH(z.x, z.z) - groundH(px, pz) > .3) { z.x = px; z.z = pz; } }
         if (z.state === 'chase' && Math.hypot(z.x - px, z.z - pz) < spd * dt * .35) { z.stuck += dt; if (z.stuck > .35) { z.stuck = 0; z.side = Math.random() < .5 ? 1 : -1; z.sideT = .8; } } else z.stuck = 0;
       }
       z.g.rotation.y = Math.atan2(dx, dz);
@@ -720,7 +758,7 @@ function updateZombies(dt) {
     }
     if (z.state === 'tear') z.g.rotation.y = Math.atan2(z.win.nx, z.win.nz);
     if (z.model) { z.busy -= dt; if (z.state === 'chase' && !moving) zPlay(z, 'idle'); z.mixer.update(dt); }
-    z.g.position.x = z.x; z.g.position.z = z.z;
+    z.g.position.x = z.x; z.g.position.z = z.z; z.gy += (groundH(z.x, z.z) - z.gy) * Math.min(1, dt * 10); z.g.position.y = z.gy;
     /* separation */
     for (let j = i - 1; j >= 0; j--) {
       const o = zombies[j]; if (!o.alive || o.state === 'tear' && z.state === 'tear') continue;
@@ -729,7 +767,7 @@ function updateZombies(dt) {
     }
     /* attack */
     z.atk -= dt;
-    if (z.state === 'chase' && !P.dead && Math.hypot(P.x - z.x, P.z - z.z) < 1.35 && z.atk <= 0) {
+    if (z.state === 'chase' && !P.dead && Math.hypot(P.x - z.x, P.z - z.z) < 1.35 && Math.abs(P.gy - z.gy) < 1.0 && z.atk <= 0) {
       z.atk = .95; hurtPlayer(z.brute ? 45 : 28);
       if (z.model) { zPlay(z, Math.random() < .3 ? 'headbutt' : 'attack', { once: true, ts: 2.6 }); z.busy = .9; } else z.armL.rotation.x = z.armR.rotation.x = -2.2;
     }
@@ -738,7 +776,7 @@ function updateZombies(dt) {
 }
 
 /* ───────── player & game state ───────── */
-const player = { x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, bob: 0, lastHit: -99, weapons: [], cur: 0, cd: 0, reloading: 0, kick: 0, ads: 0, tonic: false, hands: false, shake: 0, lab: false, labT: 0, tp: false, shotT: 0, hitT: 0, dyaw: 0, mv: 0, mvx: 0, mvz: 0 };
+const player = { gy: 0, x: 0, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, bob: 0, lastHit: -99, weapons: [], cur: 0, cd: 0, reloading: 0, kick: 0, ads: 0, tonic: false, hands: false, shake: 0, lab: false, labT: 0, tp: false, shotT: 0, hitT: 0, dyaw: 0, mv: 0, mvx: 0, mvz: 0 };
 player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
 const state = {
   mode: 'menu', wave: 0, points: 0, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 0, time: 0, playing: false,
@@ -747,7 +785,7 @@ const state = {
 function newGame() {
   for (const z of zombies) { scene.remove(z.g); } zombies.length = 0;
   for (const w of windows) { w.count = 5; w.boards.forEach(b => b.visible = true); }
-  Object.assign(player, { tp: false, shotT: 0, hitT: 0, mv: 0, lab: false, labT: 0, x: -25, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, lastHit: -99, cur: 0, cd: 0, reloading: 0, tonic: false, hands: false, ads: 0 });
+  Object.assign(player, { gy: 0, tp: false, shotT: 0, hitT: 0, mv: 0, lab: false, labT: 0, x: -25, z: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, dead: false, lastHit: -99, cur: 0, cd: 0, reloading: 0, tonic: false, hands: false, ads: 0 });
   player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
   Object.assign(state, { power: false, navT: 0, wave: 0, points: 500, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 2, mode: 'play' });
   setGunModel('pistol');
@@ -884,7 +922,7 @@ function giveWeapon(id) {
 function teleport(toLab, pad) {
   const f = $('flash'); f.style.opacity = 1; setTimeout(() => f.style.opacity = 0, 250); A.buy();
   player.lab = toLab; player.reloading = 0;
-  if (toLab) { player.fromPad = pad || pads[0]; player.x = 0; player.z = -1; player.labT = 30; } else { const pd = player.fromPad || pads[0]; player.x = pd.x; player.z = pd.z + (pd.z < 0 ? 2.8 : -2.8); }
+  if (toLab) { player.fromPad = pad || pads[0]; player.x = 0; player.z = -1; player.labT = 30; } else { const pd = player.fromPad || pads[0]; player.gy = 0; player.x = pd.x; player.z = pd.z + (pd.z < 0 ? 2.8 : -2.8); }
   state.navT = 0;
 }
 function openDoor(d) {
@@ -971,13 +1009,13 @@ const ammoDrops = [];
 function dropAmmo(x, z) {
   if (ammoDrops.length >= 6 || Math.random() > .12) return;
   const cls = WEAPONS[W().id].cls, m = weaponModel('ammo_' + cls, .45, true); if (!m) return;
-  m.position.set(x, .5, z); scene.add(m); ammoDrops.push({ m, life: 28, x, z, cls });
+  const gy = groundH(x, z); m.position.set(x, .5 + gy, z); scene.add(m); ammoDrops.push({ m, life: 28, x, z, cls, gy });
 }
 function updateAmmo(dt) {
   for (let i = ammoDrops.length - 1; i >= 0; i--) {
-    const a = ammoDrops[i]; a.life -= dt; a.m.rotation.y += dt * 1.6; a.m.position.y = .5 + Math.sin(performance.now() / 300 + i) * .08;
+    const a = ammoDrops[i]; a.life -= dt; a.m.rotation.y += dt * 1.6; a.m.position.y = .5 + a.gy + Math.sin(performance.now() / 300 + i) * .08;
     a.m.visible = a.life > 6 || Math.floor(a.life * 5) % 2 === 0;
-    if (Math.hypot(player.x - a.x, player.z - a.z) < 1.3 && !player.lab) {
+    if (Math.hypot(player.x - a.x, player.z - a.z) < 1.3 && Math.abs(player.gy - a.gy) < 1.3 && !player.lab) {
       for (const w of player.weapons) { const dd = dfn(w); w.reserve = Math.min(dd.reserve, w.reserve + Math.ceil(dd.mag * 1.5)); }
       A.buy(); state.feed('AMMO', 1); a.life = 0;
     }
@@ -1020,8 +1058,13 @@ function frame() {
     const sprint = (keys.ShiftLeft || keys.ShiftRight || gp?.cur.sprint) && mz < 0 && P.ads < .3;
     const sp = (sprint ? 6.4 : 4.2) * (1 - P.ads * .35);
     const c = Math.cos(P.yaw), s = Math.sin(P.yaw);
+    const px0 = P.x, pz0 = P.z, h0 = groundH(P.x, P.z);
     P.x += (mx * c + mz * s) * sp * dt; P.z += (-mx * s + mz * c) * sp * dt;
     resolve(P, .4);
+    if (!P.lab && groundH(P.x, P.z) > h0 + .25) {                                   // can't climb a deck edge: slide along it
+      if (groundH(P.x, pz0) <= h0 + .25) P.z = pz0; else if (groundH(px0, P.z) <= h0 + .25) P.x = px0; else { P.x = px0; P.z = pz0; }
+    }
+    { const tg = P.lab ? 0 : groundH(P.x, P.z); P.gy += (tg - P.gy) * Math.min(1, dt * (tg > P.gy ? 12 : 8)); }
     if (P.lab) { P.x = clamp(P.x, -7.3, 7.3); P.z = clamp(P.z, -5.3, 5.3); P.labT -= dt; if (P.labT <= 0) teleport(false); }
     else { P.x = clamp(P.x, -LIMX, LIMX); P.z = clamp(P.z, -LIMZ, LIMZ); }
     P.bob += ml * dt * (sprint ? 12 : 8); P.mv = ml; P.mvx = mx; P.mvz = mz;
@@ -1093,12 +1136,12 @@ function frame() {
     } else {                                                 // death camera: show the whole body in the world
       if (avatar.g.parent !== scene) scene.add(avatar.g);
       for (const o of avatar.lower) o.visible = true; avatar.m.traverse(o => { if (o.isMesh) o.material.clippingPlanes = []; });
-      avatar.g.position.set(P.x, 0, P.z); avatar.g.rotation.set(0, P.dyaw + Math.PI, 0);
-      P.dyaw += dt * .35; const d = 3.4, y = P.dyaw; camera.position.set(P.x + Math.sin(y) * d, 1.8, P.z + Math.cos(y) * d); camera.lookAt(P.x, .6, P.z);
+      avatar.g.position.set(P.x, P.gy, P.z); avatar.g.rotation.set(0, P.dyaw + Math.PI, 0);
+      P.dyaw += dt * .35; const d = 3.4, y = P.dyaw; camera.position.set(P.x + Math.sin(y) * d, 1.8 + P.gy, P.z + Math.cos(y) * d); camera.lookAt(P.x, .6 + P.gy, P.z);
     }
   }
   if (!third) {
-    camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.66 + (avatar ? 0 : bobY), P.z + rand(-1, 1) * sh * .15);
+    camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.66 + P.gy + (avatar ? 0 : bobY), P.z + rand(-1, 1) * sh * .15);
     camera.rotation.set(P.pitch + P.kick * .8, P.yaw, 0);
   }
   if (view.map) { camera.position.set(0, 82, .01); camera.rotation.set(-Math.PI / 2, 0, 0); if (avatar) avatar.g.visible = false; gun.visible = false; }
@@ -1120,6 +1163,6 @@ setGunModel('pistol');
 frame();
 
 /* test hook */
-window.__game = { view, applyView, navFlood, navDist, navBlocked, NW, NH, roomAt, die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
+window.__game = { groundH, platforms, view, applyView, navFlood, navDist, navBlocked, NW, NH, roomAt, die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
 </script>
 </body></html>
