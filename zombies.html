@@ -26,6 +26,9 @@
  .screen h1{font-size:110px;margin:0;color:#b3141a;text-shadow:4px 4px 0 #000;letter-spacing:6px}
  .screen p{font-size:22px;color:#ddd;margin:6px;max-width:760px;line-height:1.5;font-family:system-ui,sans-serif}
  .screen b{color:#ffd84a}
+ #legend{position:absolute;right:20px;top:20px;font:14px/1.65 system-ui,sans-serif;background:#000c;padding:10px 14px;border-radius:8px;max-width:300px}
+ #legend i{display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;border:1px solid #fff4}
+ #dbg{margin-top:6px;color:#ffd84a;font-weight:bold}
  .hide{display:none!important}
 </style></head><body>
 <div id="hud">
@@ -38,12 +41,13 @@
   <div id="ammo">8<small>PISTOL · 80</small></div>
   <div id="prompt"></div>
   <div id="banner"></div>
+  <div id="legend" class="hide"></div>
 </div>
 <div id="menu" class="screen">
   <h1>DEAD WAVE</h1>
   <p>The dead are coming through the windows. Hold the bunker as long as you can.</p>
   <p><b>WASD</b> move · <b>Mouse</b> aim · <b>Click</b> shoot · <b>Right-click</b> aim down sights · <b>R</b> reload · <b>Shift</b> sprint<br>
-     <b>Hold E</b> repair boards (+10) &amp; buy · <b>Q / Wheel</b> swap gun · <b>Esc</b> pause</p>
+     <b>Hold E</b> repair boards (+10) &amp; buy · <b>Q / Wheel</b> swap gun · <b>Esc</b> pause<br><span style="opacity:.7">Level design: <b>G</b> grey-box view · <b>M</b> top-down map · <b>N</b> nav overlay</span></p>
   <p>Gamepad: <b>Sticks</b> move/look · <b>RT</b> shoot · <b>LT</b> aim · <b>X</b> use · <b>B</b> reload · <b>Y</b> swap · <b>Start</b> go</p>
   <p id="best" style="margin-top:18px"></p>
   <p style="font-size:30px;color:#fff;margin-top:20px">▶ CLICK TO PLAY</p>
@@ -151,8 +155,8 @@ const statics = [];     // meshes that block bullets
 const boxes = [];       // collision AABBs {x,z,hw,hd}
 const hidden = new THREE.MeshBasicMaterial();
 /* invisible collider: blocks bullets (and the player/zombies when solid) */
-function addCol(x, z, w, d, solid = true, h = 2.4) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hidden); m.position.set(x, h / 2, z); m.visible = false; scene.add(m); statics.push(m);
+function addCol(x, z, w, d, solid = true, h = 2.4, kind = 'prop') {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hidden); m.position.set(x, h / 2, z); m.visible = false; m.userData.kind = kind; scene.add(m); statics.push(m);
   if (solid) boxes.push({ x, z, hw: w / 2, hd: d / 2 });
   return m;
 }
@@ -185,16 +189,17 @@ const WEAPONS = {
 const _dc = {};
 function dfn(w) { const b = WEAPONS[w.id]; if (!w.up) return b; return _dc[w.id] || (_dc[w.id] = { ...b, name: 'PAP ' + b.name, dmg: b.dmg * 2.2, mag: b.mag * 1.5 | 0, reserve: b.reserve * 1.5 | 0, spread: b.spread * .7 }); }
 
+const _i0 = scene.children.length, fxArt = [];          // everything added after this point is level art (or a collider)
 /* ───── the compound, built from Building Kit pieces: warehouse | courtyard | generator room + a hidden lab ───── */
 const windows = [], doors = [], rooms = [true, false, false];
 const GH = 2, LAB = { x: 48, z: 0 }, WALLH = 2.4;
 const V3 = new THREE.Vector3(), QT = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0), buckets = {};
 function put(key, x, y, z, ry = 0, sx = 1, sy = 1, sz = 1) { (buckets[key] ||= []).push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(YAX, ry), new THREE.Vector3(sx, sy, sz))); }
-function prop(key, x, z, h, ry = 0, solid = true) {                // a furniture/kit piece fitted to height h, with a collider
+function prop(key, x, z, h, ry = 0, solid = true, kind = 'prop') {                // a furniture/kit piece fitted to height h, with a collider
   const p = Kit.piece(key, { height: h, centre: true }); if (!p) return null;
   p.position.set(x, 0, z); p.rotation.y = ry; scene.add(p);
   const sz = p.userData.size, sw = Math.abs(Math.sin(ry)) > .7;
-  addCol(x, z, (sw ? sz.z : sz.x) * .9, (sw ? sz.x : sz.z) * .9, solid, h); return p;
+  addCol(x, z, (sw ? sz.z : sz.x) * .9, (sw ? sz.x : sz.z) * .9, solid, h, kind); return p;
 }
 /* a straight run of 2 m wall pieces with 4 m openings at the given centres */
 function wallRun(alongX, c, a, b, gaps, solid, outside = 0) {
@@ -202,7 +207,7 @@ function wallRun(alongX, c, a, b, gaps, solid, outside = 0) {
   for (let t = a; t < b - .01; t += 2) { const mid = t + 1; if (!gaps.some(g => Math.abs(mid - g) < GH)) at(mid, 'b_wall'); }
   for (const g of gaps) at(g, 'b_wall_doorway_wide');
   if (outside) for (let t = a; t < b - .01; t += 2) at(t + 1, 'b_border', WALLH);                       // roof trim on the outer walls
-  let cur = a; for (const g of [...gaps, b + GH].sort((p, q) => p - q)) { const e = Math.min(g - GH, b); if (e > cur + .01) addCol(alongX ? (cur + e) / 2 : c, alongX ? c : (cur + e) / 2, alongX ? e - cur : .3, alongX ? .3 : e - cur, solid); cur = g + GH; }
+  let cur = a; for (const g of [...gaps, b + GH].sort((p, q) => p - q)) { const e = Math.min(g - GH, b); if (e > cur + .01) addCol(alongX ? (cur + e) / 2 : c, alongX ? c : (cur + e) / 2, alongX ? e - cur : .3, alongX ? .3 : e - cur, solid, 2.4, 'wall'); cur = g + GH; }
 }
 function addWindow(alongX, c, g, nx, nz, room) {
   const px = alongX ? g : c, pz = alongX ? c : g, w = { px, pz, nx, nz, room, boards: [], count: 5 };
@@ -225,7 +230,7 @@ for (const d of [{ x: -10, cost: 750, room: 1 }, { x: 10, cost: 1250, room: 2 }]
   const mesh = new THREE.Group();
   for (let i = 0; i < 4; i++) for (let r = 0; r < 2; r++) { const sh = Kit.piece('b_corrugated_iron_sheet'); sh.position.set(d.x, r * 1.2, -2 + i + 1); sh.scale.set(1.4, 1.2, 1); mesh.add(sh); }
   scene.add(mesh);
-  const col = addCol(d.x, 0, .4, 4, true), box = boxes[boxes.length - 1];
+  const col = addCol(d.x, 0, .4, 4, true, 2.4, 'door'), box = boxes[boxes.length - 1];
   const lab = label('DOOR ' + d.cost); lab.position.set(d.x - .7, 1.7, 0); scene.add(lab);
   doors.push({ ...d, z: 0, mesh, col, box, lab, open: false });
 }
@@ -242,7 +247,7 @@ for (const [x, z] of [[-3, -3], [3, 3], [0, 8], [-5, 13], [25, -2]]) { put('b_co
 /* hidden lab (reached by the teleporter) */
 for (let x = -6; x <= 6; x += 2) for (let z = -6; z <= 6; z += 2) { put('b_floor', LAB.x + x, -.1, z); put('b_roof_flat_center', LAB.x + x, WALLH, z); }
 for (let t = -6; t <= 6; t += 2) { put('b_wall', LAB.x + t, 0, -7, Math.PI / 2); put('b_wall', LAB.x + t, 0, 7, Math.PI / 2); put('b_wall', LAB.x - 7, 0, t); put('b_wall', LAB.x + 7, 0, t); }
-addCol(LAB.x, -7, 14.6, .3, false); addCol(LAB.x, 7, 14.6, .3, false); addCol(LAB.x - 7, 0, .3, 14.6, false); addCol(LAB.x + 7, 0, .3, 14.6, false);
+addCol(LAB.x, -7, 14.6, .3, false, 2.4, 'wall'); addCol(LAB.x, 7, 14.6, .3, false, 2.4, 'wall'); addCol(LAB.x - 7, 0, .3, 14.6, false, 2.4, 'wall'); addCol(LAB.x + 7, 0, .3, 14.6, false, 2.4, 'wall');
 const padGeo = new THREE.CylinderGeometry(1.3, 1.3, .12, 24);
 const telePad = new THREE.Mesh(padGeo, new THREE.MeshLambertMaterial({ color: 0x223344, emissive: 0x2266ff, emissiveIntensity: .1 })); telePad.position.set(-3, .06, -10); scene.add(telePad);
 const retPad = new THREE.Mesh(padGeo, new THREE.MeshLambertMaterial({ color: 0x223344, emissive: 0x2266ff, emissiveIntensity: .1 })); retPad.position.set(LAB.x, .06, 5); scene.add(retPad);
@@ -259,7 +264,7 @@ const stations = [
 ];
 for (const s of stations) {
   const col = s.type === 'gun' ? 0x44ff77 : s.color, tall = s.type !== 'gun';
-  prop(s.key, s.x, s.z, s.h, s.ry);
+  prop(s.key, s.x, s.z, s.h, s.ry, true, 'st-' + s.type);
   s.mat = new THREE.MeshLambertMaterial({ color: 0x20242c, emissive: col, emissiveIntensity: .5 });
   const acc = new THREE.Mesh(new THREE.BoxGeometry(.9, .14, .14), s.mat); acc.position.set(s.x, s.h + .08, s.z); scene.add(acc);
   const nm = s.type === 'gun' ? `${WEAPONS[s.id].name} ${WEAPONS[s.id].cost}` : (s.type === 'perk' ? `${s.name} ${s.cost}` : s.name);
@@ -270,9 +275,9 @@ const boxSpots = [[-27, 14], [4, 10.5], [26, 6]];
 const mbox = { spot: 0, state: 0, t: 0, res: null, uses: 0 };
 const mboxMesh = Kit.piece('f_cardboard_box_open', { height: 1.1, centre: true }); mboxMesh.position.set(boxSpots[0][0], 0, boxSpots[0][1]); scene.add(mboxMesh);
 const mboxGlow = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .05, 20), new THREE.MeshBasicMaterial({ color: 0x6f8bff, transparent: true, opacity: .5 })); mboxGlow.position.set(boxSpots[0][0], .05, boxSpots[0][1]); scene.add(mboxGlow);
-addCol(boxSpots[0][0], boxSpots[0][1], 1.4, 1.4, true, 1.1); const mboxBox = boxes[boxes.length - 1];
+const mbCol = addCol(boxSpots[0][0], boxSpots[0][1], 1.4, 1.4, true, 1.1, 'box'); const mboxBox = boxes[boxes.length - 1];
 const mlab = label('MYSTERY BOX 950', '#8fb0ff'); mlab.position.set(boxSpots[0][0], 1.9, boxSpots[0][1]); scene.add(mlab);
-function moveBox(i) { mbox.spot = i; const [x, z] = boxSpots[i]; mboxMesh.position.set(x, 0, z); mboxGlow.position.set(x, .05, z); mboxBox.x = x; mboxBox.z = z; mlab.position.set(x, 1.9, z); }
+function moveBox(i) { mbox.spot = i; const [x, z] = boxSpots[i]; mboxMesh.position.set(x, 0, z); mboxGlow.position.set(x, .05, z); mboxBox.x = x; mboxBox.z = z; mbCol.position.set(x, .55, z); if (mbCol.userData.grey) mbCol.userData.grey.position.copy(mbCol.position); mlab.position.set(x, 1.9, z); }
 
 /* zombie navigation: 1m grid, flood-filled from the player */
 const NW = XL * 2, NH = ZL * 2;
@@ -318,7 +323,7 @@ const flames = [];
   const gr = g.createRadialGradient(256, 256, 70, 256, 256, 250); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.37, 'rgba(210,225,255,.95)'); gr.addColorStop(.5, 'rgba(110,140,255,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 512, 512); g.fillStyle = '#000'; g.beginPath(); g.arc(256, 256, 92, 0, 7); g.fill();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
-  m.position.set(-30, 70, -90); m.lookAt(0, 1.7, 0); scene.add(m);
+  m.position.set(-30, 70, -90); m.lookAt(0, 1.7, 0); scene.add(m); fxArt.push(m);
 }
 const flat = (x, z, w, d, col, y = .015, rot = 0) => { const m = new THREE.Mesh(pbox(w, .02, d, col), kitMat); m.position.set(x, y, z); m.rotation.y = rot; scene.add(m); return m; };
 for (const pts of [[[-9, -14], [-6, -9], [-2, -6], [0, 0], [5, 5], [9, 12]], [[9, -15], [4, -11], [-3, -10]], [[-28, -3], [-22, 2], [-15, 4], [-10.5, 1]], [[10.5, -1], [16, -3], [23, -2], [28, 3]], [[-8, 15], [-2, 9], [3, 8], [8, 3]]]) {
@@ -343,7 +348,7 @@ for (let i = 0; i < 22; i++) {                                    // rubble
   const m = new THREE.Mesh(Kit.paintGeo(new THREE.IcosahedronGeometry(rand(.3, .7), 0), 0x4a4d5c), kitMat); m.position.set(x, .15, z); m.scale.y = .5; m.rotation.set(rand(0, 3), rand(0, 3), 0); scene.add(m);
 }
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide, fog: false });
-for (const l of lamps) { if (l.position.x > 30) continue; const c = new THREE.Mesh(new THREE.CylinderGeometry(.15, 1.5, 2.1, 16, 1, true), beamMat); c.position.set(l.position.x, 1.05, l.position.z); scene.add(c); }
+for (const l of lamps) { if (l.position.x > 30) continue; const c = new THREE.Mesh(new THREE.CylinderGeometry(.15, 1.5, 2.1, 16, 1, true), beamMat); c.position.set(l.position.x, 1.05, l.position.z); scene.add(c); fxArt.push(c); }
 /* blue scaffolding outside, painted from the same palette */
 function scaffold(x, z, w, h, d) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = new THREE.Mesh(pbox(.18, h, .18, 0x5a78c8), kitMat); p.position.set(x + sx * w / 2, h / 2, z + sz * d / 2); scene.add(p); }
@@ -373,6 +378,84 @@ for (let i = 0; i < 70; i++) {
 const floorMat = kitMat.clone(); floorMat.color.setHex(0x6c718a);          // darker floors for the night mood
 for (const k in buckets) for (const im of Kit.instanced(k, buckets[k])) { if (k === 'b_floor') im.material = floorMat; scene.add(im); }
 buildNav();
+
+/* ═════════ GREYBOX / blockout ═════════
+   G = grey-box view   M = top-down map   N = navigation overlay (off · blocked cells · walking distance from you)
+   The grey shapes are made from the real collision boxes, so what you judge in grey-box is exactly what the game collides with. */
+const view = { grey: false, map: false, nav: 0 };
+const artRoot = new THREE.Group(); scene.add(artRoot);
+{ const keep = new Set(windows.flatMap(w => w.boards));
+  for (const c of scene.children.slice(_i0)) {
+    if (c === artRoot) continue;
+    if (c.isGroup) artRoot.add(c);
+    else if ((c.isMesh || c.isInstancedMesh) && c.visible && !keep.has(c) && (c.material === kitMat || c.material === floorMat)) artRoot.add(c);
+  } }
+const greyRoot = new THREE.Group(); greyRoot.visible = false; scene.add(greyRoot);
+const gmat = c => new THREE.MeshLambertMaterial({ color: c });
+const GM = { wall: gmat(0x727982), prop: gmat(0x9ba2ac), door: gmat(0xe08a2e), 'st-gun': gmat(0x3fbf66), 'st-perk': gmat(0x3f82f0), 'st-power': gmat(0xe6c230), 'st-pap': gmat(0xa458e6), box: gmat(0x6f8bff) };
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x1c2026 });
+for (const m of statics) { const g = new THREE.Mesh(m.geometry, GM[m.userData.kind] || GM.prop); g.position.copy(m.position); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), edgeMat)); greyRoot.add(g); m.userData.grey = g; }
+const gridTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 500; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 500, 500);
+  g.strokeStyle = '#c3c8cf'; g.lineWidth = 2; for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(i * 100, 0); g.lineTo(i * 100, 500); g.moveTo(0, i * 100); g.lineTo(500, i * 100); g.stroke(); }
+  g.strokeStyle = '#6c737c'; g.lineWidth = 6; g.strokeRect(0, 0, 500, 500);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+function greyFloor(x0, x1, z0, z1, col) {                                  // 1 m grid squares, bold line every 5 m
+  const w = x1 - x0, d = z1 - z0, t = gridTex.clone(); t.needsUpdate = true; t.repeat.set(w / 5, d / 5);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: t, color: col })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, .005, (z0 + z1) / 2); greyRoot.add(m);
+}
+greyFloor(-30, -10, -18, 18, 0xd2dbea); greyFloor(-10, 10, -18, 18, 0xe6e6e2); greyFloor(10, 30, -18, 18, 0xeadccb); greyFloor(41, 55, -7, 7, 0xd0e8e4);
+const zoneMat = new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: .28, depthWrite: false });
+for (const w of windows) {                                                  // red = where zombies enter
+  const alongZ = Math.abs(w.nx) > 0;
+  const zb = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? .3 : 4, 2.4, alongZ ? 4 : .3), zoneMat); zb.position.set(w.px, 1.2, w.pz); greyRoot.add(zb);
+  const dc = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .04, 20), new THREE.MeshBasicMaterial({ color: 0xff3030 })); dc.position.set(w.ox - w.nx * 2, .05, w.oz - w.nz * 2); greyRoot.add(dc);
+}
+for (const [t, x, z] of [['WAREHOUSE · start', -20, 0], ['COURTYARD', 0, 0], ['GENERATOR ROOM', 20, 0], ['LAB', 48, 0]]) { const l = label(t, '#ffffff'); l.scale.set(9, 2.25, 1); l.position.set(x, 3.6, z); greyRoot.add(l); }
+const manMat = gmat(0xcfd4da);                                              // 1.8 m scale figures
+for (const [x, z] of [[-24, 2.5], [-12, 3], [12, 3], [0, -6], [LAB.x, 3]]) {
+  const f = new THREE.Group(); const b = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 1.36, 12), manMat); b.position.y = .68; const h = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), manMat); h.position.y = 1.58; f.add(b, h); f.position.set(x, 0, z); greyRoot.add(f);
+}
+const greyGround = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), gmat(0x646a72)); greyGround.rotation.x = -Math.PI / 2; greyGround.position.y = -.05; greyGround.visible = false; scene.add(greyGround);
+const ambGrey = new THREE.AmbientLight(0xffffff, 1.7); ambGrey.visible = false; scene.add(ambGrey);
+const artEnv = { bg: scene.background, fog: scene.fog }, greyBg = new THREE.Color(0x8d949d);
+/* player marker + view cone for the map camera */
+const pmark = new THREE.Group(); pmark.visible = false; scene.add(pmark);
+{ const c = new THREE.Mesh(new THREE.ConeGeometry(.7, 2, 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe000 })); c.position.y = 2.6; pmark.add(c);
+  const L = 18, k = Math.tan(37.5 * Math.PI / 180) * L, gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -k, 0, -L, k, 0, -L], 3)); gg.setIndex([0, 2, 1]);
+  const w = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ color: 0xffe000, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide })); w.position.y = .2; pmark.add(w); }
+/* navigation overlay: 1 m cells */
+const navVis = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthWrite: false }), NW * NH);
+navVis.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NW * NH * 3), 3); navVis.visible = false; navVis.frustumCulled = false; scene.add(navVis);
+const _nm = new THREE.Matrix4(), _nc = new THREE.Color();
+function updateNavVis() {
+  navVis.visible = view.nav > 0; if (!view.nav) return;
+  let max = 1; if (view.nav === 2) for (let i = 0; i < navDist.length; i++) if (navDist[i] > max) max = navDist[i];
+  for (let iz = 0; iz < NH; iz++) for (let ix = 0; ix < NW; ix++) {
+    const i = iz * NW + ix, show = view.nav === 1 ? navBlocked[i] === 1 : navDist[i] >= 0;
+    _nm.makeScale(show ? .96 : 0, 1, show ? .96 : 0).setPosition(-XL + ix + .5, .14, -ZL + iz + .5); navVis.setMatrixAt(i, _nm);
+    if (show) { if (view.nav === 1) _nc.setRGB(.95, .15, .15); else _nc.setHSL(.33 * (1 - navDist[i] / max), .9, .5); navVis.setColorAt(i, _nc); }
+  }
+  navVis.instanceMatrix.needsUpdate = true; navVis.instanceColor.needsUpdate = true;
+}
+function applyView() {
+  const g = view.grey || view.map;
+  artRoot.visible = !g; ground.visible = !g; greyRoot.visible = g; greyGround.visible = g; ambGrey.visible = g;
+  scene.background = g ? greyBg : artEnv.bg; scene.fog = g ? null : artEnv.fog;
+  for (const l of lamps) l.visible = !g; torch.visible = !g; for (const f of fxArt) f.visible = !g;
+  pmark.visible = view.map; $('legend').classList.toggle('hide', !g); updateNavVis();
+}
+const roomAt = (x, z) => x > 38 ? 'LAB' : x < -10 ? 'WAREHOUSE' : x < 10 ? 'COURTYARD' : 'GENERATOR ROOM';
+$('legend').innerHTML = '<b>GREYBOX</b> · grid square = 1 m · bold = 5 m · figures are 1.8 m<br>' +
+  [['#727982', 'wall'], ['#9ba2ac', 'cover / prop'], ['#e08a2e', 'buyable door'], ['#ff3030', 'zombie entry + spawn'], ['#3fbf66', 'wall-buy gun'], ['#3f82f0', 'perk'], ['#e6c230', 'power'], ['#a458e6', 'upgrade'], ['#6f8bff', 'mystery box']].map(([c, t]) => `<i style="background:${c}"></i>${t}`).join('<br>') +
+  '<br><span style="opacity:.8">G art/grey · M map · N nav overlay</span><div id="dbg"></div>';
+let greyAcc = 0, dbgT = 0;
+function greyTick(dt, P) {
+  if (!(view.grey || view.map)) return;
+  if (view.map) { pmark.position.set(P.x, 0, P.z); pmark.rotation.y = P.yaw; }
+  if (view.nav === 2) { greyAcc += dt; if (greyAcc > .5) { greyAcc = 0; updateNavVis(); } }
+  dbgT -= dt; if (dbgT <= 0) { dbgT = .1; $('dbg').textContent = `${roomAt(P.x, P.z)} · x ${P.x.toFixed(1)}  z ${P.z.toFixed(1)}`; }
+}
+if (/[?&]grey/.test(location.search)) { view.grey = true; applyView(); }
 
 /* ───────── viewmodel ───────── */
 const gun = new THREE.Group(); gun.scale.setScalar(.6); camera.add(gun);
@@ -637,7 +720,7 @@ function newGame() {
   player.weapons = [{ id: 'pistol', mag: 8, reserve: 80 }];
   Object.assign(state, { power: false, navT: 0, wave: 0, points: 500, kills: 0, alive: 0, toSpawn: 0, spawnT: 0, breakT: 2, mode: 'play' });
   setGunModel('pistol');
-  for (const d of doors) if (d.open) { scene.add(d.mesh); scene.add(d.lab); boxes.push(d.box); statics.push(d.col); d.open = false; }
+  for (const d of doors) if (d.open) { d.mesh.visible = true; scene.add(d.lab); boxes.push(d.box); statics.push(d.col); if (d.col.userData.grey) d.col.userData.grey.visible = true; d.open = false; }
   for (const a of ammoDrops) scene.remove(a.m); ammoDrops.length = 0; rooms[1] = rooms[2] = false; mbox.state = 0; mbox.uses = 0; moveBox(0); buildNav(); applyPower(); perksHud();
 }
 const W = () => player.weapons[player.cur];
@@ -774,7 +857,7 @@ function teleport(toLab) {
   state.navT = 0;
 }
 function openDoor(d) {
-  d.open = true; scene.remove(d.mesh); scene.remove(d.lab); boxes.splice(boxes.indexOf(d.box), 1); statics.splice(statics.indexOf(d.col), 1);
+  d.open = true; d.mesh.visible = false; if (d.col.userData.grey) d.col.userData.grey.visible = false; scene.remove(d.lab); boxes.splice(boxes.indexOf(d.box), 1); statics.splice(statics.indexOf(d.col), 1);
   rooms[d.room] = true; buildNav(); state.navT = 0; A.buy(); A.round();
 }
 const BOXPOOL = ['handcannon', 'spectre', 'hornet', 'longshot', 'hunter', 'slugger', 'reaper', 'carbine', 'pump', 'ray', 'coil'];
@@ -921,6 +1004,9 @@ function frame() {
     const trig = fireHeld || gp?.cur.rt;
     if (trig && (d.auto || fireEdge || gp?.e.rt) && !sprint) fire();
     fireEdge = false;
+    if (edge.KeyG) { view.grey = !view.grey; applyView(); }
+    if (edge.KeyM) { view.map = !view.map; applyView(); }
+    if (edge.KeyN) { view.nav = (view.nav + 1) % 3; if (view.nav === 2) navFlood(P.x, P.z); updateNavVis(); }
     if (edge.KeyR || gp?.e.reload) startReload();
     if (edge.KeyQ || gp?.e.swap) swapWeapon();
     interact(dt, keys.KeyE || gp?.cur.use, edge.KeyE || gp?.e.use);
@@ -983,7 +1069,9 @@ function frame() {
     camera.position.set(P.x + rand(-1, 1) * sh * .15, 1.66 + (avatar ? 0 : bobY), P.z + rand(-1, 1) * sh * .15);
     camera.rotation.set(P.pitch + P.kick * .8, P.yaw, 0);
   }
-  const fovT = 75 - P.ads * 22; if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
+  if (view.map) { camera.position.set(0, 82, .01); camera.rotation.set(-Math.PI / 2, 0, 0); if (avatar) avatar.g.visible = false; gun.visible = false; }
+  greyTick(dt, P);
+  const fovT = view.map ? 55 : 75 - P.ads * 22; if (Math.abs(camera.fov - fovT) > .05) { camera.fov = fovT; camera.updateProjectionMatrix(); }
   const rl = P.reloading > 0 ? Math.sin((1 - P.reloading / P.reloadTotal) * Math.PI) : 0;
   gun.position.set(.22 * (1 - P.ads) + bobX * (1 - P.ads), -.2 + .045 * P.ads + bobY * .6 - rl * .25, -.62 + P.kick * 2.2 + rl * .1);
   gun.rotation.set(P.kick * 3 + rl * .7, 0, rl * .3);
@@ -1000,6 +1088,6 @@ setGunModel('pistol');
 frame();
 
 /* test hook */
-window.__game = { die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
+window.__game = { view, applyView, navFlood, navDist, navBlocked, NW, NH, roomAt, die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
 </script>
 </body></html>
