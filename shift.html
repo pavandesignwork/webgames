@@ -8,7 +8,7 @@
  #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid #ffffffcc;border-radius:50%;box-shadow:0 0 4px #000;transition:transform .08s,width .15s,height .15s,margin .15s}
  #cross::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
  #cross.aim{width:14px;height:14px;margin:-7px;border-color:var(--c-gold-hi)} #cross.fire{transform:scale(1.35)} #cross.car{display:none}
- #hitm{position:absolute;left:50%;top:50%;font:bold 30px var(--font-ui);color:#fff;margin:-18px 0 0 -10px;opacity:0;transition:opacity .25s;text-shadow:0 0 6px #f00} #hitm.on{opacity:1;transition:none}
+ #lock{position:absolute;display:none;transform:translate(-50%,-50%);border:3px solid var(--c-gold-hi);border-radius:50%;box-shadow:0 0 10px #ffcf6a,inset 0 0 8px #ffcf6a55;} #hitm{position:absolute;left:50%;top:50%;font:bold 30px var(--font-ui);color:#fff;margin:-18px 0 0 -10px;opacity:0;transition:opacity .25s;text-shadow:0 0 6px #f00} #hitm.on{opacity:1;transition:none}
  #top{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:var(--fs-md);letter-spacing:2px;white-space:nowrap}
  #banner{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap}
  #banner b{display:block;font-size:54px;letter-spacing:10px;color:var(--c-gold-hi)} #banner span{font-size:var(--fs-lg);color:var(--c-text);letter-spacing:3px} #banner.show{animation:ban 2.6s forwards}
@@ -27,7 +27,7 @@
  .blink{animation:ui-blink 1.2s infinite} #stat2{display:flex;gap:30px;margin:var(--sp-4) 0;font-size:var(--fs-lg)} #stat2 b{display:block;font-size:34px;color:var(--c-gold-hi)}
 </style></head><body>
 <div id="hud">
-  <div id="cross"></div><div id="hitm">✕</div>
+  <div id="cross"></div><div id="lock"></div><div id="hitm">✕</div>
   <div id="top"><span id="topText"></span></div>
   <div id="banner"><b id="banB"></b><span id="banS"></span></div>
   <div id="bossbar"><b>THE OUTLAW TITAN</b><div class="ui-bar boss"><i id="bossfill" style="width:100%"></i></div></div>
@@ -42,23 +42,19 @@
   <div class="ui-note" id="titleDesc" style="text-align:left;margin-top:var(--sp-4);font-size:var(--fs-md)">Travel through the old western town. Shift between a fighting robot and a fast vehicle, beat the outlaw machines at every stop, and take down the Outlaw Titan.</div>
   <div class="grid2">
     <div class="ui-card"><label class="ui-label">ROBOT</label>
-      <div class="ui-row"><span class="ui-glyph ui-s" style="--c:#ffcf6a;border-color:#ffcf6a;color:#ffcf6a">R2</span>Shoot</div>
-      <div class="ui-row"><span class="ui-glyph" style="--c:#fff;border-color:#fff;color:#fff">L2</span>Aim <b>(zoom)</b></div>
-      <div class="ui-row"><span class="ui-glyph ui-x">✕</span>Jump <b>(twice!)</b></div>
-      <div class="ui-row"><span class="ui-glyph ui-o">○</span>Dash <b>(dodge)</b></div>
-      <div class="ui-row"><span class="ui-glyph ui-s">□</span>Punch</div>
+      <div class="ui-row"><span class="ui-glyph" style="border-color:#ffcf6a;color:#ffcf6a;font-size:10px">R2</span>Shoot <b>(auto-aim)</b></div>
+      <div class="ui-row"><span class="ui-glyph ui-x">✕</span>Jump <b>(twice)</b></div>
+      <div class="ui-row"><span class="ui-glyph ui-o">○</span>Dash</div>
       <div class="ui-row"><span class="ui-glyph ui-t">△</span>Transform</div>
-      <div class="ui-row"><span class="ui-glyph" style="border-color:#fff;color:#fff">R1</span>Missile</div></div>
+      <div class="ui-row"><span class="ui-glyph" style="border-color:#fff;color:#fff;font-size:10px">R1</span>Missile</div></div>
     <div class="ui-card"><label class="ui-label">VEHICLE</label>
-      <div class="ui-row"><span class="ui-glyph" style="border-color:#ffcf6a;color:#ffcf6a">R2</span>Gas</div>
-      <div class="ui-row"><span class="ui-glyph" style="border-color:#fff;color:#fff">L2</span>Brake / reverse</div>
-      <div class="ui-row"><span class="ui-glyph ui-o">○</span>Turbo boost</div>
+      <div class="ui-row"><span class="ui-glyph" style="border-color:#fff;color:#fff;font-size:11px">▲▼</span>Gas / brake</div>
+      <div class="ui-row"><span class="ui-glyph" style="border-color:#ffcf6a;color:#ffcf6a;font-size:10px">R2</span>Turbo</div>
       <div class="ui-row"><span class="ui-glyph ui-x">✕</span>Hop</div>
       <div class="ui-row"><span class="ui-glyph ui-t">△</span>Back to robot</div>
-      <div class="ui-row"><span class="ui-glyph" style="border-color:#fff;color:#fff">R1</span>Missile</div>
-      <div class="ui-row ui-dim">Smash into enemies!</div></div>
+      <div class="ui-row"><span class="ui-glyph" style="border-color:#fff;color:#fff;font-size:10px">R1</span>Missile</div></div>
   </div>
-  <div class="ui-note" style="text-align:left">Left stick move · right stick look · <b>OPTIONS</b> pause · keyboard: WASD, mouse, F = transform</div>
+  <div class="ui-note" style="text-align:left">Left stick move · right stick look · <b>OPTIONS</b> pause · keyboard: WASD, mouse click = shoot, F transform</div>
   <div class="ui-hrow" style="margin-top:var(--sp-5);max-width:420px"><button class="ui-btn go big" id="startBtn" style="flex:1">▶ START</button></div>
   <div class="ui-note blink" style="text-align:left" id="startHint"><span class="ui-glyph ui-x">✕</span> press ✕ on your controller, or click START</div>
   <div class="ui-note" style="text-align:left"><a href="index.html" style="color:var(--c-text-dim)">‹ back to all games</a></div>
@@ -200,15 +196,16 @@ function readInput(){ const gp=getPad(), n=gp?Input.named(gp):{}; C.pad=!!gp&&(C
   const [lx,ly]=dz(n.lx||0,n.ly||0), [rx,ry]=dz(n.rx||0,n.ry||0), kx=(keys.KeyD?1:0)-(keys.KeyA?1:0), ky=(keys.KeyW?1:0)-(keys.KeyS?1:0);
   C.mx=clamp(lx+kx+(n.dright?1:0)-(n.dleft?1:0),-1,1); C.my=clamp(-ly+ky+(n.dup?1:0)-(n.ddown?1:0),-1,1); C.rx=rx; C.ry=ry;
   const r2=n.r2v!==undefined?n.r2v:(n.r2?1:0), l2=n.l2v!==undefined?n.l2v:(n.l2?1:0);
-  C.fire=r2>.3||!!mb[0]||!!keys.KeyJ; C.aim=l2>.3||!!mb[2]; C.gas=clamp(r2+(keys.KeyW?1:0),0,1); C.brake=clamp(l2+(keys.KeyS?1:0),0,1); C.sprint=!!(n.l3||keys.ShiftLeft); C.boost=!!(n.circle||keys.ShiftLeft);
-  const held={jump:!!(n.cross||keys.Space),dash:!!(n.circle||keys.KeyC),melee:!!(n.square||keys.KeyQ),xform:!!(n.triangle||keys.KeyF),missile:!!(n.r1||keys.KeyR||mb[1]),pause:!!(n.options||keys.Escape||keys.KeyP),ok:!!(n.cross||keys.Enter||keys.Space),up:!!(n.dup||ly<-.6||keys.ArrowUp||keys.KeyW),down:!!(n.ddown||ly>.6||keys.ArrowDown||keys.KeyS)};
+  C.fire=r2>.3||!!mb[0]||!!keys.KeyJ; C.aim=false; C.boost=r2>.3||!!keys.ShiftLeft;   // R2 = shoot (robot) / turbo (vehicle). No aim button: the game aims for you.
+  const held={jump:!!(n.cross||keys.Space),dash:!!(n.circle||keys.ShiftLeft||keys.KeyC),melee:false,xform:!!(n.triangle||keys.KeyF),missile:!!(n.r1||keys.KeyR||mb[1]),pause:!!(n.options||keys.Escape||keys.KeyP),ok:!!(n.cross||keys.Enter||keys.Space),up:!!(n.dup||ly<-.6||keys.ArrowUp||keys.KeyW),down:!!(n.ddown||ly>.6||keys.ArrowDown||keys.KeyS)};
   for(const k in held){ E1[k]=held[k]&&!prevB[k]; prevB[k]=held[k]; } if(taps.Escape||taps.KeyP) E1.pause=true; if(taps.Enter) E1.ok=true; if(taps.KeyF) E1.xform=true; for(const k in taps) delete taps[k]; }
 
 // ===================================================================== state
 const G={state:'title',time:0,wave:0,score:0,kills:0,queue:[],waveCd:0,between:true,shake:0,hintT:0,test:!!QS.get('test'),sel:0};
 const P={pos:V3(0,0,14),vel:V3(),vy:0,face:Math.PI,heading:Math.PI,mode:'robot',morph:0,morphDir:0,hp:100,max:100,heat:0,over:0,missiles:3,mReload:0,dashT:0,dashCd:0,inv:0,jumps:0,speed:0,boost:100,meleeT:0,meleeCd:0,walk:0,hitCd:0,mv:V3()};
 let camYaw=0, camPitch=-.18, camDist=6.5;
-const hero=new THREE.Group(); scene.add(hero); const R_=makeRobot(PAL.hero), CAR=makeCar(PAL.hero); hero.add(R_.g,CAR.g); CAR.g.visible=false;
+const hero=new THREE.Group(); scene.add(hero); const R_=makeRobot(PAL.hero), CAR=makeCar(PAL.hero); const heroMats=new Set(); R_.g.traverse(o=>{ if(o.isMesh&&o.material&&o.material.color) heroMats.add(o.material); }); let heroFade=1;
+function fadeHero(v){ if(Math.abs(v-heroFade)<.01) return; heroFade=v; for(const m of heroMats){ m.transparent=v<.99; m.opacity=v; m.depthWrite=v>.9; m.needsUpdate=true; } } hero.add(R_.g,CAR.g); CAR.g.visible=false;
 const carLight=new THREE.SpotLight(0xfff2c0,0,60,.5,.5,1); CAR.g.add(carLight,carLight.target); carLight.position.set(0,1,2.4); carLight.target.position.set(0,0,30);
 const xfLight=new THREE.PointLight(0x7fe8ff,0,14); hero.add(xfLight); xfLight.position.y=2;
 
@@ -258,10 +255,10 @@ function heroUpdate(dt){
     if(E1.dash&&P.dashCd<=0){ P.dashT=.22; P.dashCd=1.1; P.inv=.3; SND.dash(); const d=(C.mx||C.my)?fwd.clone().multiplyScalar(C.my).addScaledVector(right,C.mx).normalize():V3(Math.sin(P.face),0,Math.cos(P.face)); P.dashDir=d; }
     let want=V3();
     if(P.dashT>0){ P.dashT-=dt; want=P.dashDir.clone().multiplyScalar(26); spark(V3(P.pos.x,P.pos.y+1.5,P.pos.z),2,2,[0x7fe8ff],.3,.35,0); }
-    else { want.addScaledVector(fwd,C.my).addScaledVector(right,C.mx); if(want.lengthSq()>1) want.normalize(); want.multiplyScalar((C.sprint?11.5:7.5)*(C.aim?.62:1)); }
+    else { want.addScaledVector(fwd,C.my).addScaledVector(right,C.mx); if(want.lengthSq()>1) want.normalize(); want.multiplyScalar(C.fire?6.2:8.5); }
     P.mv.lerp(want,1-Math.exp(-(P.dashT>0?30:12)*dt)); P.pos.x+=P.mv.x*dt; P.pos.z+=P.mv.z*dt; pushOut(P.pos,1.0);
     // facing
-    if(C.aim||C.fire){ P.face=aLerp(P.face,Math.atan2(fwd.x,fwd.z),1-Math.exp(-16*dt)); } else if(P.mv.lengthSq()>1) P.face=aLerp(P.face,Math.atan2(P.mv.x,P.mv.z),1-Math.exp(-12*dt));
+    if(C.fire){ P.face=aLerp(P.face,Math.atan2(fwd.x,fwd.z),1-Math.exp(-34*dt)); } else if(P.mv.lengthSq()>1) P.face=aLerp(P.face,Math.atan2(P.mv.x,P.mv.z),1-Math.exp(-12*dt));
     hero.rotation.y=P.face;
     // shooting
     P.heat=Math.max(0,P.heat-(P.over>0?26:34)*dt); if(P.over>0){ P.over-=dt; }
@@ -271,7 +268,7 @@ function heroUpdate(dt){
       for(const e of [...E]){ if(e.type==='drone'&&e.pos.y>5) continue; const dx=e.pos.x-P.pos.x, dz=e.pos.z-P.pos.z, d=Math.hypot(dx,dz)-e.sp.r; if(d<3.4&&(dx*Math.sin(P.face)+dz*Math.cos(P.face))>0){ damageEnemy(e,60); e.vel.set(dx,0,dz).normalize().multiplyScalar(14); e.stagger=.4; } } }
     P.meleeT=Math.max(0,P.meleeT-dt);
     // pose + walk
-    const sp=Math.hypot(P.mv.x,P.mv.z), air=P.pos.y>.05; P.walk+=sp*dt*1.25; const A=R_.P, sw=Math.sin(P.walk)*Math.min(1,sp/6)*.85, aiming=C.aim||C.fire;
+    const sp=Math.hypot(P.mv.x,P.mv.z), air=P.pos.y>.05; P.walk+=sp*dt*1.25; const A=R_.P, sw=Math.sin(P.walk)*Math.min(1,sp/6)*.85, aiming=C.fire;
     A.leg[0].rotation.x=sw; A.leg[1].rotation.x=-sw; A.knee[0].rotation.x=Math.max(0,-Math.sin(P.walk))*.9*Math.min(1,sp/6); A.knee[1].rotation.x=Math.max(0,Math.sin(P.walk))*.9*Math.min(1,sp/6);
     if(air){ A.leg[0].rotation.x=-.6; A.leg[1].rotation.x=.3; A.knee[0].rotation.x=.9; A.knee[1].rotation.x=.3; }
     A.arm[0].rotation.x=-sw*.8; A.elbow[0].rotation.x=-.3; A.arm[1].rotation.x=aiming?-1.5:sw*.8; A.elbow[1].rotation.x=aiming?0:-.3;
@@ -280,7 +277,7 @@ function heroUpdate(dt){
   }
   else if(mod==='car'){
     P.heat=Math.max(0,P.heat-34*dt); P.over=0;
-    const thr=clamp(C.gas+Math.max(0,C.my),0,1), brk=clamp(C.brake+Math.max(0,-C.my),0,1); let top=30, acc=26; const bst=C.boost&&P.boost>5&&thr>0;
+    const thr=Math.max(0,C.my), brk=Math.max(0,-C.my); /* stick up = gas, stick down = brake / reverse */ let top=30, acc=26; const bst=C.boost&&P.boost>5&&thr>0;
     if(bst){ top=48; acc=48; P.boost=Math.max(0,P.boost-38*dt); spark(V3(P.pos.x-Math.sin(P.heading)*2.4,.8,P.pos.z-Math.cos(P.heading)*2.4),2,4,[0x7fe8ff,0xffcf60],.3,.3,0); } else P.boost=Math.min(100,P.boost+14*dt);
     if(thr>0&&P.speed>=0) P.speed+=acc*thr*dt; else if(brk>0){ P.speed-=(P.speed>1?46:20)*brk*dt; } else P.speed-=Math.sign(P.speed)*Math.min(Math.abs(P.speed),10*dt);
     if(P.speed>top) P.speed=lerp(P.speed,top,1-Math.exp(-3*dt)); P.speed=clamp(P.speed,-12,52);
@@ -293,15 +290,19 @@ function heroUpdate(dt){
     for(const e of [...E]){ if(e.type==='drone'&&e.pos.y>3.5) continue; const d=Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)-e.sp.r-1.6; if(d<0&&P.speed>10&&(e.ramCd||0)<=0){ e.ramCd=.5; damageEnemy(e,P.speed*(e.type==='boss'?1.6:4.2)); e.vel.set(Math.sin(P.heading),0,Math.cos(P.heading)).multiplyScalar(18); e.stagger=.5; G.shake=.5; rumble(160,.9); spark(V3(e.pos.x,1.5,e.pos.z),10,9,[0xffcf60,0xffffff],.5,.28); if(e.type==='boss'||e.type==='heavy'){ P.speed*=.55; hurt(3); } } }
   }
   if(mod!=='car'&&engGain) engGain.gain.value=0; if(mod!=='car') carLight.intensity=0;
-  hero.position.copy(P.pos); G.shake*=Math.pow(.02,dt);
+  hero.position.copy(P.pos); G.shake*=Math.pow(.02,dt); fadeHero(P.mode==='robot'&&P.morphDir===0&&C.fire?.3:1);
   if(G.test) window.__t=P; }
 const ray=new THREE.Raycaster();
 function aimPoint(padAssist){ const o=camera.position.clone(), d=V3(0,0,-1).applyQuaternion(camera.quaternion), maxT=220; let bestT=rayBoxes(o,d,maxT), tgt=null;
   for(const e of E){ const c=V3(e.pos.x,e.pos.y+e.sp.cy,e.pos.z), rr=e.sp.r+(padAssist?.7:.25), oc=c.clone().sub(o), t=oc.dot(d); if(t<2||t>bestT) continue; const dist=oc.addScaledVector(d,-t).length(); if(dist<rr){ const th=t-Math.sqrt(Math.max(0,rr*rr-dist*dist)); if(th<bestT){ bestT=Math.max(2,th); tgt=e; } } }
   return {pt:o.addScaledVector(d,bestT),tgt}; }
-function fireGun(){ const a=aimPoint(C.pad), mz=new THREE.Vector3(); R_.P.muzzle.getWorldPosition(mz); const spr=C.aim?.004:.012; const end=a.pt.clone().add(V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(spr*a.pt.distanceTo(mz))); tracer(mz,end,a.tgt?0xffe080:0x8fe8ff); flash.position.copy(mz); flash.scale.setScalar(rnd(.8,1.5)); flash.visible=true; flashT=.04; SND.shot(); rumble(30,.25); G.shake=Math.max(G.shake,.05);
-  if(a.tgt) damageEnemy(a.tgt,11); else spark(end,3,4,[0xffcf60,0xffffff],.25,.14,6); }
-function fireMissile(){ const m=misPool.find(m=>!m.on); if(!m) return; P.missiles--; const a=aimPoint(true), from=P.mode==='car'?V3(P.pos.x+Math.sin(P.heading)*1.5,P.pos.y+2,P.pos.z+Math.cos(P.heading)*1.5):(()=>{ const v=V3(); R_.P.muzzle.getWorldPosition(v); return v; })(); m.on=true; m.pos.copy(from); m.vel.copy(a.pt).sub(from).normalize().multiplyScalar(36); m.life=3.2; m.tgt=a.tgt||null; m.g.visible=true; SND.missile(); rumble(120,.5); G.shake=Math.max(G.shake,.15);
+// the enemy closest to where you are looking (and not hidden behind a building) is "locked"
+function findLock(){ if(G.state!=='play') return null; const fwd=V3(0,0,-1).applyQuaternion(camera.quaternion), o=camera.position, cone=C.pad?.5:.22; let best=null,bs=1e9;
+  for(const e of E){ const c=V3(e.pos.x,e.pos.y+e.sp.cy,e.pos.z), v=c.clone().sub(o), dist=v.length(); if(dist>95||dist<2) continue; v.divideScalar(dist); const ang=Math.acos(clamp(v.dot(fwd),-1,1)); if(ang>cone) continue; if(rayBoxes(o,v,dist)<dist-e.sp.r-.6) continue; const sc=ang+dist*.0012; if(sc<bs){ bs=sc; best=e; } }
+  return best; }
+function fireGun(){ const lock=G.lock&&E.includes(G.lock)?G.lock:null, a=lock?{pt:V3(lock.pos.x,lock.pos.y+lock.sp.cy,lock.pos.z),tgt:lock}:aimPoint(C.pad), mz=new THREE.Vector3(); R_.P.muzzle.getWorldPosition(mz); const end=lock?a.pt.clone().add(V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(lock.sp.r*.45)):a.pt.clone().add(V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.012*a.pt.distanceTo(mz))); tracer(mz,end,a.tgt?0xffe080:0x8fe8ff); flash.position.copy(mz); flash.scale.setScalar(rnd(.8,1.5)); flash.visible=true; flashT=.04; SND.shot(); rumble(30,.25); G.shake=Math.max(G.shake,.05);
+  if(a.tgt) damageEnemy(a.tgt,9); else spark(end,3,4,[0xffcf60,0xffffff],.25,.14,6); }
+function fireMissile(){ const m=misPool.find(m=>!m.on); if(!m) return; P.missiles--; const a=G.lock&&E.includes(G.lock)?{pt:V3(G.lock.pos.x,G.lock.pos.y+G.lock.sp.cy,G.lock.pos.z),tgt:G.lock}:aimPoint(true), from=P.mode==='car'?V3(P.pos.x+Math.sin(P.heading)*1.5,P.pos.y+2,P.pos.z+Math.cos(P.heading)*1.5):(()=>{ const v=V3(); R_.P.muzzle.getWorldPosition(v); return v; })(); m.on=true; m.pos.copy(from); m.vel.copy(a.pt).sub(from).normalize().multiplyScalar(36); m.life=3.2; m.tgt=a.tgt||null; m.g.visible=true; SND.missile(); rumble(120,.5); G.shake=Math.max(G.shake,.15);
   if(!m.tgt){ let best=null,bd=.35; for(const e of E){ const dir=V3(e.pos.x,e.pos.y+e.sp.cy,e.pos.z).sub(from).normalize(), dd=1-dir.dot(m.vel.clone().normalize()); if(dd<bd){ bd=dd; best=e; } } m.tgt=best; } }
 
 // ===================================================================== enemies update
@@ -354,22 +355,22 @@ function wavesUpdate(dt){ if(!G.fight){ const nz=ZONES[G.zone+1]; if(!nz){ finis
 // ===================================================================== camera + hud
 const camT=V3(); let fovT=70;
 function cameraUpdate(dt){
-  camYaw-=C.rx*2.7*dt*(C.aim?.55:1)+mdx*.0023; camPitch=clamp(camPitch-(C.ry*1.9*dt*(C.aim?.55:1)+mdy*.0023),-1.0,.7); mdx=mdy=0;
+  const sens=C.fire?.7:1; camYaw-=C.rx*2.7*dt*sens+mdx*.0023*sens; camPitch=clamp(camPitch-(C.ry*1.9*dt*sens+mdy*.0023*sens),-1.0,.7); mdx=mdy=0;
   if(P.mode==='car'&&P.morphDir===0&&Math.abs(C.rx)<.1&&P.speed>3) camYaw=aLerp(camYaw,P.heading+Math.PI,1-Math.exp(-2.4*dt));
-  if(C.pad&&C.aim&&P.mode==='robot'){ let best=null,bd=.11; const f=V3(-Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),-Math.cos(camYaw)*Math.cos(camPitch)); for(const e of E){ const d=V3(e.pos.x,e.pos.y+e.sp.cy,e.pos.z).sub(camera.position).normalize(), dd=1-d.dot(f); if(dd<bd){ bd=dd; best=d; } } if(best){ const ty=Math.atan2(-best.x,-best.z), tp=Math.asin(best.y); camYaw=aLerp(camYaw,ty,.05); camPitch=lerp(camPitch,tp,.05); } }
-  const car=P.mode==='car'||P.morphDir>0&&P.morph>.5, dist=car?9.5:(C.aim?3.8:6.2), off=car?0:(C.aim?1.05:1.5), up=car?2.4:2.0; camDist=lerp(camDist,dist,1-Math.exp(-8*dt));
+  G.lock=findLock(); if(C.fire&&G.lock&&P.mode==='robot'){ const c=V3(G.lock.pos.x,G.lock.pos.y+G.lock.sp.cy,G.lock.pos.z).sub(camera.position).normalize(); camYaw=aLerp(camYaw,Math.atan2(-c.x,-c.z),.14); camPitch=lerp(camPitch,Math.asin(c.y),.14); }
+  const car=P.mode==='car'||P.morphDir>0&&P.morph>.5, dist=car?9.5:7.2, off=car?0:2.1, up=car?2.4:2.5; camDist=lerp(camDist,dist,1-Math.exp(-8*dt));
   const piv=V3(P.pos.x,P.pos.y+up,P.pos.z), L=V3(-Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),-Math.cos(camYaw)*Math.cos(camPitch)), Rg=V3(Math.cos(camYaw),0,-Math.sin(camYaw)), want=piv.clone().addScaledVector(L,-camDist).addScaledVector(Rg,off); want.y=Math.max(.6,want.y);
   let k=1; for(let s=1;s<=10;s++){ const q=piv.clone().lerp(want,s/10); if(boxes.some(b=>!b.soft&&inBox(q.x,q.y,q.z,b,.5))){ k=(s-1)/10; break; } } camT.copy(piv).lerp(want,k);
   camera.position.copy(camT); if(G.shake>.01) camera.position.add(V3(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(G.shake*.35)); camera.rotation.set(camPitch,camYaw,0);
-  fovT=car?(P.speed>30?82:74):(C.aim?52:70); camera.fov=lerp(camera.fov,fovT,1-Math.exp(-7*dt)); camera.updateProjectionMatrix();
+  fovT=car?(P.speed>30?82:74):(C.fire?66:70); camera.fov=lerp(camera.fov,fovT,1-Math.exp(-7*dt)); camera.updateProjectionMatrix();
   sunL.position.set(P.pos.x-40,70,P.pos.z+30); sunL.target.position.copy(P.pos); }
 let hudT={};
 function setT(id,v){ if(hudT[id]!==v){ hudT[id]=v; $(id).textContent=v; } }
 function hudUpdate(){ const nz=ZONES[G.zone+1]; setT('topText',(G.fight?`STAGE ${G.wave}/5 · ${ZONES[G.zone].n} · ${E.length+G.queue.length} ENEMIES`:nz?`▶ GO TO ${nz.n} · ${Math.max(0,Math.round(Math.hypot(P.pos.x,P.pos.z-nz.z)-34))} m`:'')+`  ·  SCORE ${G.score}`); $('hp').style.width=(P.hp/P.max*100)+'%'; const car=P.mode==='car'; setT('mode',car?'VEHICLE':'ROBOT'); setT('l2n',car?'TURBO':P.over>0?'OVERHEATED':'WEAPON HEAT');
   $('heat').style.width=(car?P.boost:P.heat)+'%'; $('heat').style.background=car?'linear-gradient(90deg,#3ab0ff,#9ae8ff)':P.over>0?'#ff3a2a':'linear-gradient(90deg,#c9a24a,#ff6a2a)'; const mi=`MISSILES ${[0,1,2].map(i=>`<i class="${i<P.missiles?'':'off'}"></i>`).join('')}`; if(hudT.mis!==mi){ hudT.mis=mi; $('mis').innerHTML=mi; }
-  const cr=$('cross'); cr.className=car?'car':(C.aim?'aim':'')+(C.fire&&P.over<=0?' fire':''); const boss=E.find(e=>e.type==='boss'); $('bossbar').style.display=boss?'block':'none'; if(boss) $('bossfill').style.width=(boss.hp/boss.max*100)+'%'; }
+  const cr=$('cross'); cr.className=car?'':(G.lock?'aim':'')+(C.fire&&P.over<=0?' fire':''); { const lk=$('lock'), L=G.lock; if(L&&E.includes(L)){ const v=V3(L.pos.x,L.pos.y+L.sp.cy,L.pos.z).project(camera); if(v.z<1){ lk.style.display='block'; lk.style.left=((v.x+1)/2*innerWidth)+'px'; lk.style.top=((1-v.y)/2*innerHeight)+'px'; const sz=clamp(L.sp.r*38/Math.max(.4,v.z+.3),34,120); lk.style.width=lk.style.height=sz+'px'; } else lk.style.display='none'; } else lk.style.display='none'; } const boss=E.find(e=>e.type==='boss'); $('bossbar').style.display=boss?'block':'none'; if(boss) $('bossfill').style.width=(boss.hp/boss.max*100)+'%'; }
 const chip=(k,t)=>`<span><span class="ui-glyph ui-${k}">${{x:'✕',o:'○',s:'□',t:'△'}[k]}</span>${t}</span>`;
-function setHints(){ $('hints').innerHTML=chip('x','Jump')+chip('o','Dash')+chip('s','Punch')+chip('t','Transform')+'<span><span class="ui-glyph" style="border-color:#ffcf6a;color:#ffcf6a;font-size:10px">R2</span>Shoot</span>'; $('hints').style.opacity=1; G.hintT=12; }
+function setHints(){ $('hints').innerHTML=chip('x','Jump')+chip('o','Dash')+chip('t','Transform')+'<span><span class="ui-glyph" style="border-color:#fff;color:#fff;font-size:10px">R1</span>Missile</span>'+'<span><span class="ui-glyph" style="border-color:#ffcf6a;color:#ffcf6a;font-size:10px">R2</span>Shoot</span>'; $('hints').style.opacity=1; G.hintT=12; }
 
 // ===================================================================== flow
 function reset(){ for(const e of E) scene.remove(e.g); E.length=0; for(const b of boltPool){ b.on=false; b.m.visible=false; } for(const m of misPool){ m.on=false; m.g.visible=false; } for(const p of pickups) scene.remove(p.m); pickups.length=0; for(const r of rings) scene.remove(r.m); rings.length=0;
