@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zombie animation check</title>
+<style>
+ html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;color:#fff;font-family:system-ui,sans-serif}
+ canvas{display:block}
+ #info{position:fixed;left:12px;top:10px;font-size:15px;background:#000a;padding:8px 12px;border-radius:8px;line-height:1.5}
+ #info b{color:#ffd84a}
+</style></head><body>
+<div id="info">Loading…</div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
+import * as SU from './vendor/jsm/utils/SkeletonUtils.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a1d26);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, .1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(3, 8, 6); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x2a2f3a })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+scene.add(new THREE.GridHelper(200, 100, 0x444a58, 0x333845));
+
+function label(text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
+  g.font = 'bold 44px system-ui'; g.textAlign = 'center'; g.fillStyle = '#000b'; g.fillRect(0, 0, 512, 96); g.fillStyle = '#ffd84a'; g.fillText(text, 256, 64);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); s.scale.set(2, .38, 1); return s;
+}
+const gltf = await new GLTFLoader().loadAsync('assets/zombie.glb');
+const clips = gltf.animations;
+// measure the standing height from the Idle pose (skinned bounds from the rest pose are unreliable)
+const probe = SU.clone(gltf.scene), pm = new THREE.AnimationMixer(probe); pm.clipAction(clips.find(c => c.name.includes('Idle'))).play(); pm.update(0.01); probe.updateMatrixWorld(true);
+const box = new THREE.Box3(); probe.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); box.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+const size = box.getSize(new THREE.Vector3());
+const k = 1.8 / size.y;
+const mixers = [], N = clips.length, perRow = 5, gap = 3.2;
+clips.forEach((clip, i) => {
+  const m = SU.clone(gltf.scene); m.scale.setScalar(k);
+  const col = i % perRow, row = i / perRow | 0;
+  const g = new THREE.Group(); g.position.set((col - (perRow - 1) / 2) * gap, 0, -row * 4.6); g.add(m); scene.add(g);
+  const mixer = new THREE.AnimationMixer(m); mixer.clipAction(clip).play(); mixers.push(mixer);
+  const l = label(clip.name.replace('Armature|', '')); l.position.set(g.position.x, .18, g.position.z + 1.5); scene.add(l);
+});
+camera.position.set(0, 7.5, 9.5); camera.lookAt(0, .3, -3.6);
+$('info').innerHTML = `<b>${N}</b> animations found · model scaled to 1.8 m tall (raw standing height ${size.y.toFixed(2)})<br>Each zombie below plays one animation on loop. Drag to look around.`;
+function $(id) { return document.getElementById(id); }
+let yaw = 0, drag = false;
+addEventListener('pointerdown', () => drag = true); addEventListener('pointerup', () => drag = false);
+addEventListener('pointermove', e => { if (drag) { yaw -= e.movementX * .005; const r = 9; camera.position.set(Math.sin(yaw) * r, camera.position.y, -3.6 + Math.cos(yaw) * r); camera.lookAt(0, .3, -3.6); } });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const clock = new THREE.Clock();
+(function loop() { requestAnimationFrame(loop); const dt = clock.getDelta(); mixers.forEach(m => m.update(dt)); renderer.render(scene, camera); })();
+window.__ready = N;
+</script></body></html>
