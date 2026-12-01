@@ -636,17 +636,35 @@ const avatar = pModel ? (() => {
   const bone = n => { let r = null; m.traverse(o => { if (o.isBone && (o.name === n || o.userData.name === n)) r = o; }); return r; };
   g.visible = false; scene.add(g);
   const lower = []; m.traverse(o => { if (o.isMesh && /(_Legs|_Feet|_Head)$/.test(o.name)) lower.push(o); });
-  return { g, m, mixer, acts, cur: '', hand, gun: null, lower };
+  const handOnly = { value: 1 };                                                                   // 1 = first person: show only the right hand
+  m.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const geo = o.geometry, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, hw = new Float32Array(si.count);
+    const isHand = o.skeleton.bones.map(b => /^(Wrist|Index\d?|Middle\d?|Ring\d?|Pinky\d?|Thumb\d?)\.?R/.test(b.userData.name || b.name));
+    for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (isHand[si.getComponent(i, k)]) w += sw.getComponent(i, k); hw[i] = w; }
+    geo.setAttribute('handW', new THREE.BufferAttribute(hw, 1));
+    o.material.onBeforeCompile = sh => {
+      sh.uniforms.uHandOnly = handOnly;
+      sh.vertexShader = 'attribute float handW;\nvarying float vHandW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHandW = handW;');
+      sh.fragmentShader = 'varying float vHandW;\nuniform float uHandOnly;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uHandOnly > .5 && vHandW < .5) discard;');
+    };
+    o.material.needsUpdate = true;
+  });
+  return { g, m, mixer, acts, cur: '', hand, gun: null, lower, handOnly };
 })() : null;
 
 renderer.localClippingEnabled = true;
-const fpsClip = new THREE.Plane(), _cf = new THREE.Vector3(), _cp = new THREE.Vector3();
+const fpsClip = new THREE.Plane(), _cf = new THREE.Vector3(), _cp = new THREE.Vector3(), _hp = new THREE.Vector3();
+const GRIP = { roll: 0, up: .075, side: 0, fwd: .07, frac: .15 };      // how the hand holds the gun: roll is found automatically; up/side/fwd in metres, frac of the gun length
 function setAvatarGun(id) {
   if (!avatar || !avatar.hand) return;
   if (avatar.gun) avatar.hand.remove(avatar.gun);
-  const m = weaponModel(id, WEAPONS[id].len * 1.15); if (!m) return;
+  const len = WEAPONS[id].len * 1.15, m = weaponModel(id, len); if (!m) return;
   const ws = new THREE.Vector3(); avatar.hand.getWorldScale(ws); m.scale.setScalar(1 / ws.x);
-  const wrap = new THREE.Group(); wrap.add(m); wrap.rotation.set(Math.PI / 2, 0, 0); wrap.position.set(0, 0.05 / ws.x, 0);
+  const wrap = new THREE.Group(); wrap.add(m); wrap.rotation.order = 'YXZ'; wrap.rotation.set(Math.PI / 2, GRIP.roll, 0);
+  { const u = [Math.sin(GRIP.roll), Math.cos(GRIP.roll)], r = [Math.cos(GRIP.roll), -Math.sin(GRIP.roll)];            // gun's up and right, in the hand bone's space (Y = along the fingers)
+    wrap.position.set((u[0] * GRIP.up + r[0] * GRIP.side) / ws.x, (GRIP.fwd + GRIP.frac * len) / ws.x, (u[1] * GRIP.up + r[1] * GRIP.side) / ws.x); }
+  avatar.gunId = id;
   avatar.hand.add(wrap); avatar.gun = wrap;
   flashMesh.parent?.remove(flashMesh); m.add(flashMesh); flashMesh.scale.setScalar(ws.x); flashMesh.position.set(0, .02, -WEAPONS[id].len * 1.15 / 2 - .05);   // muzzle flash rides on the gun
 }
@@ -795,7 +813,6 @@ function newGame() {
 const W = () => player.weapons[player.cur];
 function hurtPlayer(d) {
   player.hp -= d; player.lastHit = state.time; player.shake = .25; A.hurt();
-  if (avatar && player.hp > 0) { zPlay(avatar, 'hitrecieve', { once: true, ts: 1.6, fade: .08 }); player.hitT = .5; }
   $('vig').style.opacity = clamp(.4 + d / 60, .4, 1);
   setTimeout(() => $('vig').style.opacity = clamp(1 - player.hp / player.maxHp, 0, .9) * .8, 220);
   if (player.hp <= 0) die();
@@ -1118,24 +1135,25 @@ function frame() {
   if (avatar) {
     avatar.g.visible = true; gun.visible = !avatar.hand;    // the body + gun in hand are the first-person view
     P.shotT -= dt; P.hitT -= dt;
-    if (!P.dead && P.hitT <= 0) {
-      const mvf = P.mv > .1, fwd = Math.abs(P.mvz) >= Math.abs(P.mvx);
-      if (P.reloading > 0) zPlay(avatar, 'interact', { ts: 1.4 });
-      else if (P.shotT > 0) zPlay(avatar, mvf ? 'run_shoot' : 'idle_gun_shoot', { ts: 1.3 });
-      else if (!mvf) zPlay(avatar, 'idle_gun_pointing');
-      else if (P.ads > .5) zPlay(avatar, 'walk', { ts: 1.1 });
-      else zPlay(avatar, fwd ? (P.mvz < 0 ? 'run' : 'run_back') : (P.mvx < 0 ? 'run_left' : 'run_right'), { ts: 1 });
-    }
+    if (!P.dead) zPlay(avatar, P.shotT > 0 ? 'idle_gun_shoot' : 'idle_gun_pointing', { ts: P.shotT > 0 ? 1.4 : .6, fade: .08 });   // arms stay in one steady aiming pose
     avatar.mixer.update(dt);
+    if (!avatar.cal && avatar.hand && avatar.gunId && !P.dead) {            // find the roll that keeps the gun upright in the hand
+      camera.updateMatrixWorld(); avatar.g.updateWorldMatrix(true, true);
+      const camUp = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld); let best = -2, br = 0;
+      for (let a = 0; a < 360; a += 5) { const r = a * Math.PI / 180, u = new THREE.Vector3(Math.sin(r), 0, Math.cos(r)).transformDirection(avatar.hand.matrixWorld), d = u.dot(camUp); if (d > best) { best = d; br = r; } }
+      GRIP.roll = br; avatar.cal = true; setAvatarGun(avatar.gunId);
+    }
     if (!third) {                                            // first person: the body hangs from the camera, so arms + gun are always in view
       if (avatar.g.parent !== camera) camera.add(avatar.g);
-      avatar.g.position.set(.3, -1.6, -.06); avatar.g.rotation.set(0, Math.PI, 0);
-      camera.updateMatrixWorld(); _cf.set(0, 0, -1).transformDirection(camera.matrixWorld); camera.getWorldPosition(_cp).addScaledVector(_cf, .32); fpsClip.setFromNormalAndCoplanarPoint(_cf, _cp);
-      avatar.m.traverse(o => { if (o.isMesh) o.material.clippingPlanes = [fpsClip]; });          // cut away the torso right in front of the eyes
+      const rl0 = P.reloading > 0 ? Math.sin((1 - P.reloading / P.reloadTotal) * Math.PI) : 0, mvv = P.mv > .1 ? 1 : 0, spr = (keys.ShiftLeft || keys.ShiftRight) && mvv && P.ads < .3;
+      const bY = Math.sin(P.bob) * (spr ? .028 : .016) * mvv, bX = Math.cos(P.bob * .5) * (spr ? .024 : .012) * mvv;
+      avatar.g.position.set(.3 + bX * (1 - P.ads), -1.6 + bY - rl0 * .22 + .03 * P.ads, -.06 + P.kick * 1.4 + rl0 * .06);
+      avatar.g.rotation.set(P.kick * 1.6 + rl0 * .55 + (spr ? .22 : 0), Math.PI, rl0 * .25 + (spr ? -.1 : 0));
+      avatar.handOnly.value = 1;                                                               // first person: only the right hand is drawn, so no sleeve or torso fragments can show
       for (const o of avatar.lower) o.visible = false;
     } else {                                                 // death camera: show the whole body in the world
       if (avatar.g.parent !== scene) scene.add(avatar.g);
-      for (const o of avatar.lower) o.visible = true; avatar.m.traverse(o => { if (o.isMesh) o.material.clippingPlanes = []; });
+      for (const o of avatar.lower) o.visible = true; avatar.handOnly.value = 0;
       avatar.g.position.set(P.x, P.gy, P.z); avatar.g.rotation.set(0, P.dyaw + Math.PI, 0);
       P.dyaw += dt * .35; const d = 3.4, y = P.dyaw; camera.position.set(P.x + Math.sin(y) * d, 1.8 + P.gy, P.z + Math.cos(y) * d); camera.lookAt(P.x, .6 + P.gy, P.z);
     }
@@ -1163,6 +1181,6 @@ setGunModel('pistol');
 frame();
 
 /* test hook */
-window.__game = { groundH, platforms, view, applyView, navFlood, navDist, navBlocked, NW, NH, roomAt, die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
+window.__game = { GRIP, setAvatarGun, groundH, platforms, view, applyView, navFlood, navDist, navBlocked, NW, NH, roomAt, die, hurtPlayer, avatar, setGunModel, giveWeapon, WEAPONS, dropAmmo, ammoDrops, rooms, doors, stations, openDoor, teleport, state, player, zombies, windows, beginPlay, newGame, spawnZombie, fire, camera, renderer, scene };
 </script>
 </body></html>
