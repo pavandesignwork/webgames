@@ -70,7 +70,7 @@
   <div class="ui-hrow" style="margin-top:var(--sp-5);max-width:420px"><button class="ui-btn go big" id="startBtn" style="flex:1">▶ START</button></div>
   <div class="ui-note blink" style="text-align:left" id="startHint"><span class="ui-glyph ui-x">✕</span> press ✕ on your controller, or click START</div>
   <div class="ui-note" style="text-align:left"><a href="index.html" style="color:var(--c-text-dim)">‹ back to all games</a></div>
-  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 9 · downtown</div>
+  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 10 · thin outlines</div>
 </div></div>
 <div id="pause" class="ui-screen"><div class="side">
   <div class="ui-title md" style="text-align:left">PAUSED</div>
@@ -95,7 +95,7 @@ const RS=(()=>{ let s=2024; return ()=>{ s=(s*16807)%2147483647; return s/214748
 const TOON=(()=>{ const d=new Uint8Array([95,175,255]); const t=new THREE.DataTexture(d,3,1,THREE.RedFormat); t.minFilter=t.magFilter=THREE.NearestFilter; t.needsUpdate=true; return t; })();
 const toonStd=p=>{ const q={...p}; delete q.roughness; delete q.metalness; delete q.flatShading; delete q.wireframe; q.gradientMap=TOON; return new THREE.MeshToonMaterial(q); };
 const OUTL=new THREE.MeshBasicMaterial({color:0x12141c,side:THREE.BackSide});
-function outline(root,t=.05){ const list=[]; root.traverse(o=>{ if(o.isMesh&&!o.userData.ol&&o.geometry) list.push(o); }); for(const o of list){ const g=o.geometry, p=g.parameters||{}, m=new THREE.Mesh(g,OUTL); m.userData.ol=true; m.castShadow=false;
+function outline(root,t=.05){ t*=.35; const list=[]; root.traverse(o=>{ if(o.isMesh&&!o.userData.ol&&o.geometry) list.push(o); }); for(const o of list){ const g=o.geometry, p=g.parameters||{}, m=new THREE.Mesh(g,OUTL); m.userData.ol=true; m.castShadow=false;
     if(g.type==='BoxGeometry') m.scale.set((p.width+2*t)/p.width,(p.height+2*t)/p.height,(p.depth+2*t)/p.depth);
     else if(g.type==='CylinderGeometry'||g.type==='ConeGeometry'){ const r=Math.max(p.radiusTop||0,p.radiusBottom||0,p.radius||0)||.5; m.scale.set(1+t/r,(p.height+2*t)/p.height,1+t/r); }
     else if(g.type==='IcosahedronGeometry'||g.type==='SphereGeometry'){ m.scale.setScalar(1+t*1.1/(p.radius||1)); } else continue; o.add(m); } }
