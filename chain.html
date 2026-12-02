@@ -37,7 +37,7 @@
     <div id="slots"></div><div id="startHint">Press START when everyone is in</div></div>
   <div class="card" style="text-align:center"><img id="qr" alt=""><div style="font-size:30px;font-weight:900;margin-top:8px">📱 CHAIN-<span id="code">----</span></div>
     <div class="small">Scan, or open <span id="url"></span><br>on your phone and type the code</div><div id="neterr" class="small" style="color:#ff9ab0"></div>
-    <hr style="opacity:.3"><div class="small" style="text-align:left">🎮 <b>Controller:</b> ✕ join · stick/D-pad move · ✕ jump &amp; toot · □ hold tight<br>⌨️ <b>Keyboard 1:</b> ← → move · ↑ jump · ↓ hold<br>⌨️ <b>Keyboard 2:</b> A D move · W jump · S hold<br>Press your jump button to join!</div></div>
+    <hr style="opacity:.3"><div class="small" style="text-align:left">🎮 <b>Controller:</b> ✕ join · stick/D-pad move · ✕ jump &amp; toot · □ hold tight<br>⌨️ <b>Keyboard 1:</b> ← → move · ↑ jump · ↓ hold<br>⌨️ <b>Keyboard 2:</b> A D move · W jump · S hold<br>⚓ <b>Hold</b> = plant yourself &amp; pull friends up<br>Press your jump button to join!</div></div>
 </div></div>
 <div id="win"><div class="big" style="font-size:90px;color:#ffd84a">YOU DID IT! 🦆🎉</div><div id="winStats" style="font-size:30px;font-weight:900;margin:12px 0"></div><div class="big" style="font-size:30px">Press START to play again</div></div>
 <script src="vendor/peerjs.min.js"></script>
@@ -67,38 +67,79 @@ const NAMES=['Ruby','Bluey','Sunny','Mint'];
 // =====================================================================
 let seed=7; const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
 const ZONES=[
-  {name:'Sunny Meadow',  top:0,   sky:0x7ec8ff, plat:0x6fcf4a, side:0x8a5a2b, fog:0xbfe6ff},
-  {name:'Cloud Castle',  top:40,  sky:0x9bb7ff, plat:0xffffff, side:0xb7c4ff, fog:0xd6e0ff},
-  {name:'Candy Land',    top:80,  sky:0xffa6d9, plat:0xff7ac8, side:0xffe3f1, fog:0xffd6ee},
-  {name:'Space Disco',   top:120, sky:0x2b1b6b, plat:0x6ae0ff, side:0x3a2a99, fog:0x3d2b8a},
-  {name:'Golden Duck Peak', top:160, sky:0xffc94a, plat:0xffe27a, side:0xff9a1e, fog:0xffe9a8},
+  {name:'Sunny Meadow',  top:0, sky:0x7ec8ff, plat:0x6fcf4a, side:0x8a5a2b, fog:0xbfe6ff},
+  {name:'Cloud Castle',  top:0, sky:0x9bb7ff, plat:0xffffff, side:0xb7c4ff, fog:0xd6e0ff},
+  {name:'Candy Land',    top:0, sky:0xffa6d9, plat:0xff7ac8, side:0xffe3f1, fog:0xffd6ee},
+  {name:'Space Disco',   top:0, sky:0x2b1b6b, plat:0x6ae0ff, side:0x3a2a99, fog:0x3d2b8a},
+  {name:'Golden Duck Peak', top:0, sky:0xffc94a, plat:0xffe27a, side:0xff9a1e, fog:0xffe9a8},
 ];
-const TOP=172;
-const plats=[], movers=[], bouncers=[], stars=[], flags=[];
+// what each zone contains, in order
+const PLAN=[
+  ['climb:3','spinner:1','climb:2','conveyor','climb:2','plates','climb:2'],
+  ['climb:2','lift','climb:2','lasers','climb:2','memory','climb:2'],
+  ['climb:2','stompers','climb:2','conveyor','plates','climb:2','spinner:2'],
+  ['climb:2','lasers','lift','climb:2','memory','climb:2','stompers','plates'],
+  ['climb:2','spinner:2','memory','climb:2','lasers'],
+];
+const plats=[], movers=[], bouncers=[], stars=[], flags=[], spinners=[], lasers=[], stompers=[], plateGroups=[], memGroups=[], sections=[], traps=[];
 function zoneAt(y){ let z=ZONES[0]; for(const q of ZONES) if(y>=q.top) z=q; return z; }
+function stompH(s,t){ const u=(((t+s.ph)%s.T)+s.T)%s.T/s.T;   // 0 = slammed down, 4.5 = fully up
+  if(u<.55) return 4.5; if(u<.72) return 4.3+Math.sin(u*160)*.12; if(u<.78) return 4.3*(1-(u-.72)/.06); if(u<.86) return 0; return 4.5*(u-.86)/.14; }
 function buildLevel(){
-  seed=7; plats.length=0; movers.length=0; bouncers.length=0; stars.length=0; flags.length=0;
-  plats.push({x:0,y:0,w:2*CFG.W+2,h:1,solid:true,zone:ZONES[0],start:true});
-  let x=0,y=0,side=1,idx=0;
-  while(y<TOP-4){
-    idx++; const z=zoneAt(y);
-    const dy=1.6+rnd()*(idx%7===0?1.6:1.0);
-    const w=Math.max(3.2,4.8-rnd()*1.7-(y/TOP)*1.2);
-    y+=dy; let dx=(2.2+rnd()*3.6)*side; if(rnd()<.3) side=-side; else if(rnd()<.5) side=-side;
-    x=clamp(x+dx,-CFG.W+w/2+.5,CFG.W-w/2-.5);
-    const p={x,y,w,h:.55,zone:z};
-    if(idx%9===0 && y>10){ p.mover={ax:'x',amp:Math.min(3.5,CFG.W-Math.abs(x)-w/2-.3),spd:.7+rnd()*.4,ph:rnd()*6}; movers.push(p); p.x0=p.x; p.y0=p.y; }
-    plats.push(p);
-    if(idx%11===5){ // optional bounce-pad shortcut beside the path (never the only way up)
-      const bx=clamp(p.x+(p.x>0?-1:1)*(p.w/2+2),-CFG.W+1.4,CFG.W-1.4); const bp={x:bx,y:p.y,w:2.4,h:.55,zone:z,bounce:true}; bouncers.push(bp); plats.push(bp); }
-    if(rnd()<.55) stars.push({x:p.x+(rnd()-.5)*w*.7,y:p.y+1.4,got:false});
-    if(idx%14===0 && y>10){ flags.push({x:p.x,y:p.y,got:false,plat:p}); }
-  }
-  // finish platform
-  y+=2.2; const fin={x:0,y,w:9,h:.7,zone:ZONES[4],finish:true}; plats.push(fin); fin.cx=0;
+  seed=7; for(const a of [plats,movers,bouncers,stars,flags,spinners,lasers,stompers,plateGroups,memGroups,sections,traps]) a.length=0;
+  const st={x:0,y:0,side:1,idx:0,z:ZONES[0]};
+  plats.push({x:0,y:0,w:2*CFG.W+2,h:1,zone:ZONES[0],start:true});
+  const addP=o=>{ const p=Object.assign({h:.55,zone:st.z},o); plats.push(p); return p; };
+  const star=(x,y)=>stars.push({x,y,got:false});
+  const flagAt=p=>flags.push({x:p.x,y:p.y,got:false,plat:p});
+  const note=(y,msg)=>sections.push({y,msg,shown:false});
+  const wide=(w,extra)=>{ const p=addP(Object.assign({x:0,y:st.y+2,w},extra)); st.y=p.y; st.x=0; return p; };
+  function climb(n){ for(let i=0;i<n;i++){
+    st.idx++; const dy=1.6+rnd()*(st.idx%7===0?1.6:1.0), w=Math.max(3.2,4.8-rnd()*1.7-(st.y/200)*1.2);
+    st.y+=dy; const dx=(2.2+rnd()*3.6)*st.side; if(st.keep) st.keep=false; else if(rnd()<.3) st.side=-st.side; else if(rnd()<.5) st.side=-st.side;
+    st.x=clamp(st.x+dx,-CFG.W+w/2+.5,CFG.W-w/2-.5);
+    const p=addP({x:st.x,y:st.y,w});
+    if(st.idx%9===0&&st.y>10){ p.mover={ax:'x',amp:Math.max(.6,Math.min(3.5,CFG.W-Math.abs(st.x)-w/2-.3)),spd:.7+rnd()*.4,ph:rnd()*6}; movers.push(p); p.x0=p.x; p.y0=p.y; }
+    if(st.idx%11===5){ const bx=clamp(p.x+(p.x>0?-1:1)*(p.w/2+2),-CFG.W+1.4,CFG.W-1.4); const bp=addP({x:bx,y:p.y,w:2.4,bounce:true}); bouncers.push(bp); }
+    if(rnd()<.55) star(p.x+(rnd()-.5)*w*.7,p.y+1.4);
+    if(st.idx%14===0&&st.y>10) flagAt(p);
+  } }
+  // a ledge to the side so the next climb starts clear of the obstacle zone
+  const exitAway=()=>{ const sd=st.side>0?1:-1; const p=addP({x:sd*7.4,y:st.y+2.4,w:3.6}); st.x=p.x; st.y=p.y; st.keep=true; };
+  // 🌀 spinning spike bar(s): jump over them
+  function spinner(n){ const p=wide(9.6); flagAt(p); note(p.y-3,'Jump over the spinning spikes! 🌀');
+    for(let k=0;k<n;k++) spinners.push({x:n===1?0:(k?2.7:-2.7),y:p.y+2.25,L:n===1?3.1:2.5,spd:(k%2?-1:1)*(1.5+rnd()*.4),ph:rnd()*6});
+    star(-3.5,p.y+1.4); star(3.5,p.y+1.4); exitAway(); }
+  // ⚡ laser gates: wait for the gap
+  function laserGate(){ const p=wide(10); flagAt(p); note(p.y-3,'Lasers! Wait for a gap, then go together ⚡');
+    lasers.push({cx:-1.7,hw:1.35,y0:p.y,base:1.3,amp:.95,spd:1.7,ph:0},{cx:1.7,hw:1.35,y0:p.y,base:1.3,amp:.95,spd:1.7,ph:2.4}); star(0,p.y+3); exitAway(); }
+  // 🔨 stompers
+  function stomp(){ const p=wide(10.4); flagAt(p); note(p.y-3,'Watch the stompers! Time it 🔨');
+    [-3.6,0,3.6].forEach((x,i)=>stompers.push({x,base:p.y,ph:i*1.25,T:3.6})); star(0,p.y+1.4); exitAway(); }
+  // ➡️ conveyor belt
+  function conveyor(){ const dir=(st.idx%2?-1:1); const p=wide(9.6,{conv:dir*4.6}); note(p.y-3,'Conveyor! Run against the belt ➡️'); star(0,p.y+1.4); }
+  // 🛗 lift: hop on and ride up
+  function lift(){ const B=addP({x:-6,y:st.y+2,w:5}); flagAt(B); note(B.y-3,'Hop on the lift together! 🛗'); const y=B.y;
+    const L=addP({x:0,y,w:4.2,lift:true,mover:{ax:'y',amp:3.8,spd:.6,ph:-Math.PI/2}}); L.x0=0; L.y0=y; movers.push(L);
+    const U=addP({x:6,y:y+7.6,w:5}); st.x=6; st.y=U.y; star(0,y+4.5); }
+  // 🟢 glowing pads: EVERYONE must stand on one to raise the stairs
+  function plates(){ const B=addP({x:-5.5,y:st.y+2,w:9}); const y=B.y; flagAt(B); note(y-3,'Everyone stand on a glowing pad! 🟢');
+    const g={plat:B,plates:[-9,-7.4,-5.8,-4.2].map(x=>({x,by:null})),gates:[],open:false,timer:0};
+    [[.6,2.3],[3.6,4.6],[6.6,6.9]].forEach(([x,dy])=>g.gates.push(addP({x,y:y+dy,w:2.8,gate:true,off:true})));
+    const T=addP({x:8,y:y+9.2,w:5}); st.x=8; st.y=T.y; plateGroups.push(g); star(8,T.y+1.4); }
+  // 🧠 memory path: the safe steps flash green once, fake ones crumble
+  function memory(){ const S=addP({x:0,y:st.y+2,w:6,memStart:true}); flagAt(S); note(S.y-3,'Remember the safe path! 🧠');
+    const g={start:S,safe:[],hint:0,cool:0}; S.memGroup=g; let y=S.y;
+    for(let k=0;k<5;k++){ y+=2.0; const safeSide=rnd()<.5?-1:1;
+      const L=addP({x:-2.5,y,w:3.2,trap:safeSide!==-1,safe:safeSide===-1,crumble:0,respawn:0}), R=addP({x:2.5,y,w:3.2,trap:safeSide!==1,safe:safeSide===1,crumble:0,respawn:0});
+      for(const q of [L,R]){ if(q.trap) traps.push(q); else g.safe.push(q); } }
+    const T=addP({x:0,y:y+2.2,w:6}); st.x=0; st.y=T.y; memGroups.push(g); star(0,T.y+1.4); }
+  PLAN.forEach((seq,zi)=>{ st.z=ZONES[zi]; ZONES[zi].top=st.y;
+    for(const item of seq){ const [name,arg]=item.split(':'); ({climb:()=>climb(+arg),spinner:()=>spinner(+arg),lasers:laserGate,stompers:stomp,conveyor,lift,plates,memory})[name](); } });
+  st.y+=2.2; const fin={x:0,y:st.y,w:9,h:.7,zone:ZONES[4],finish:true}; plats.push(fin); fin.cx=0;
   return fin;
 }
-let FIN=buildLevel();
+let FIN=buildLevel(); const TOP=FIN.y;
 
 // =====================================================================
 //  THREE SCENE
@@ -121,11 +162,21 @@ const shadowAll=o=>{ o.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveS
 
 // platforms
 const PDEPTH=4.2;
+function stripeTex(){ const c=document.createElement('canvas'); c.width=128; c.height=32; const x=c.getContext('2d'); x.fillStyle='#3b3b45'; x.fillRect(0,0,128,32); x.fillStyle='#ffd23f';
+  for(let i=0;i<4;i++){ x.beginPath(); x.moveTo(i*32,0); x.lineTo(i*32+16,0); x.lineTo(i*32+32,16); x.lineTo(i*32+16,32); x.lineTo(i*32,32); x.lineTo(i*32+16,16); x.closePath(); x.fill(); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; return t; }
 for(const p of plats){
-  const g=new THREE.Group();
-  const body=new THREE.Mesh(new THREE.BoxGeometry(p.w,p.h,PDEPTH),mat(p.zone.side));
-  const top=new THREE.Mesh(new THREE.BoxGeometry(p.w+.12,.2,PDEPTH+.12),mat(p.bounce?0xff4fa0:p.finish?0xffd84a:p.zone.plat)); top.position.y=p.h/2-.05;
+  const g=new THREE.Group(), own=p.gate||p.trap||p.safe||p.conv||p.lift||p.memStart;
+  const sideCol=p.lift?0x4a6fa5:p.gate?0xb8860b:p.zone.side;
+  const topCol=p.bounce?0xff4fa0:p.finish?0xffd84a:p.gate?0xffcf40:p.lift?0x7ab8ff:p.memStart?0xb388ff:p.zone.plat;
+  const bm=own?std(sideCol):mat(sideCol), tm=own?std(topCol):mat(topCol);
+  if(p.conv){ tm.map=stripeTex(); tm.color.set(0xffffff); tm.map.repeat.set(p.w/1.5,1); p.tex=tm.map; }
+  if(p.gate){ bm.transparent=tm.transparent=true; }
+  p.bodyMat=bm; p.topMat=tm;
+  const body=new THREE.Mesh(new THREE.BoxGeometry(p.w,p.h,PDEPTH),bm);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(p.w+.12,.2,PDEPTH+.12),tm); top.position.y=p.h/2-.05;
   body.position.y=0; g.add(body,top);
+  if(p.gate){ for(let k=-1;k<=1;k+=2){ const r=new THREE.Mesh(new THREE.BoxGeometry(.12,.5,.12),bm); r.position.set(k*(p.w/2-.1),.5,PDEPTH/2-.2); g.add(r); } }
   if(p.bounce){ const m=new THREE.Mesh(new THREE.SphereGeometry(.9,18,10,0,Math.PI*2,0,Math.PI/2),mat(0xff3b6e)); m.position.y=p.h/2; m.scale.set(1.2,.7,1.2);
     for(let i=0;i<5;i++){ const d=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),mat(0xffffff)); const a=i*1.26; d.position.set(Math.cos(a)*.55,p.h/2+.5+Math.sin(i)*.05,Math.sin(a)*.55); g.add(d); } g.add(m); }
   g.position.set(p.x,p.y-p.h/2,0); p.mesh=g; shadowAll(g); scene.add(g);
@@ -143,6 +194,26 @@ const starGeo=new THREE.OctahedronGeometry(.42,0), starMat=new THREE.MeshStandar
 for(const s of stars){ s.mesh=new THREE.Mesh(starGeo,starMat); s.mesh.scale.set(1,1.3,.5); s.mesh.position.set(s.x,s.y,0); scene.add(s.mesh); }
 // flags
 for(const f of flags){ const g=new THREE.Group(); const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,2.2,8),mat(0xdddddd)); pole.position.y=1.1; const cl=new THREE.Mesh(new THREE.BoxGeometry(1,.6,.05),mat(0x888888)); cl.position.set(.5,1.9,0); g.add(pole,cl); g.position.set(f.x-1.2,f.y,-.8); f.cloth=cl; scene.add(g); shadowAll(g); }
+// glowing pads (team puzzle)
+const padGeo=new THREE.CylinderGeometry(.72,.72,.1,24), ringGeo=new THREE.TorusGeometry(.74,.06,8,28);
+for(const g of plateGroups) for(const pl of g.plates){ const m=new THREE.Group(); const d=new THREE.Mesh(padGeo,std(0xf4f4f4)); const rm=new THREE.MeshBasicMaterial({color:0xff3b3b}); const r=new THREE.Mesh(ringGeo,rm); r.rotation.x=Math.PI/2; r.position.y=.04; m.add(d,r); m.position.set(pl.x,g.plat.y+.04,.4); pl.ring=rm; pl.mesh=m; scene.add(m); }
+// spinning spike bars
+const hazRed=std(0xd63a2f,{roughness:.4}), hazDark=std(0x39303a), spikeM=std(0xeeeeee,{metalness:.5,roughness:.3});
+for(const h of spinners){ const g=new THREE.Group(); g.position.set(h.x,h.y,.2);
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.2,.28,2.25,12),hazDark); post.position.y=-1.12; g.add(post);
+  const arm=new THREE.Group(); const bar=new THREE.Mesh(new THREE.BoxGeometry(h.L*2,.28,.34),hazRed); arm.add(bar);
+  for(const sd of [-1,1]){ const tip=new THREE.Mesh(new THREE.ConeGeometry(.3,.8,10),spikeM); tip.rotation.z=-sd*Math.PI/2; tip.position.x=sd*(h.L+.35); arm.add(tip);
+    for(let k=1;k<=2;k++) for(const v of [-1,1]){ const sp=new THREE.Mesh(new THREE.ConeGeometry(.12,.38,8),spikeM); sp.position.set(sd*k*h.L/2.6,v*.3,0); sp.rotation.z=v>0?0:Math.PI; arm.add(sp); } }
+  const hub=new THREE.Mesh(new THREE.SphereGeometry(.38,14,10),hazDark); g.add(arm,hub); h.arm=arm; shadowAll(g); scene.add(g); }
+// laser beams
+for(const l of lasers){ const g=new THREE.Group(); const beam=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,l.hw*2,10),new THREE.MeshBasicMaterial({color:0xff7a1a})); beam.rotation.z=Math.PI/2;
+  const glow=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,l.hw*2,10),new THREE.MeshBasicMaterial({color:0xff5500,transparent:true,opacity:.3})); glow.rotation.z=Math.PI/2; g.add(beam,glow); g.position.set(l.cx,l.y0+l.base,.2); l.mesh=g; scene.add(g);
+  for(const sd of [-1,1]){ const post=new THREE.Mesh(new THREE.CylinderGeometry(.2,.26,3.6,10),hazDark); post.position.set(l.cx+sd*(l.hw+.25),l.y0+1.8,.2); post.castShadow=true; scene.add(post);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshBasicMaterial({color:0xff4422})); lamp.position.set(l.cx+sd*(l.hw+.25),l.y0+3.7,.2); scene.add(lamp); } }
+// stompers
+for(const s of stompers){ const g=new THREE.Group(); const blk=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,2.2),hazDark); g.add(blk);
+  for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j+=2){ const sp=new THREE.Mesh(new THREE.ConeGeometry(.18,.5,8),spikeM); sp.rotation.x=Math.PI; sp.position.set(i*.5,-.8,j*.6); g.add(sp); }
+  const ch=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,6,6),std(0x888888)); ch.position.y=3.6; g.add(ch); s.mesh=g; shadowAll(g); scene.add(g); }
 // golden duck on top
 function makeDuck(){ const d=new THREE.Group(); const y=mat(0xffd400,{roughness:.3,metalness:.4}); const b=new THREE.Mesh(new THREE.SphereGeometry(1.7,24,16),y); b.scale.set(1,.8,1.3); const h=new THREE.Mesh(new THREE.SphereGeometry(1.1,20,14),y); h.position.set(0,1.7,1.2);
   const bk=new THREE.Mesh(new THREE.ConeGeometry(.4,1,10),mat(0xff8a1a)); bk.rotation.x=Math.PI/2; bk.position.set(0,1.6,2.4); const e1=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),mat(0x111111)); e1.position.set(.45,2,2.1); const e2=e1.clone(); e2.position.x=-.45; d.add(b,h,bk,e1,e2); return shadowAll(d); }
@@ -206,11 +277,12 @@ function platTop(p){ return p.y; }
 
 function stepPlayer(P,dt){
   const I=P.input, hasBot=P.bot; if(P.bot) botThink(P);
-  const want=I.x, anch=!!I.h&&P.ground;
-  P.anchor=anch;
+  const want=I.x, anch=!!I.h&&P.ground&&!(P.stun>0);
+  P.anchor=anch; if(P.invuln>0) P.invuln-=dt;
+  const stunned=P.stun>0; if(stunned) P.stun-=dt;
   // horizontal
   const target=anch?0:want*CFG.runSpeed, acc=(P.ground?CFG.accelGround:CFG.accelAir)*(Math.abs(target)>Math.abs(P.vx)||Math.sign(target)!==Math.sign(P.vx)?1:.55);
-  if(P.vx<target) P.vx=Math.min(target,P.vx+acc*dt); else if(P.vx>target) P.vx=Math.max(target,P.vx-acc*dt);
+  if(!stunned){ if(P.vx<target) P.vx=Math.min(target,P.vx+acc*dt); else if(P.vx>target) P.vx=Math.max(target,P.vx-acc*dt); }
   if(Math.abs(want)>.15&&!anch) P.lookDir=Math.sign(want);
   // jump buffering / coyote
   const jP=I.j&&!P.prevJ; P.prevJ=!!I.j; if(jP) P.buf=CFG.buffer; else P.buf-=dt;
@@ -237,7 +309,7 @@ function collidePlayer(P,dt){
   const feetNow=P.y-hh, feetPrev=P.py-hh;
   if(P.vy<=0){
     for(const pl of plats){
-      const top=pl.y; if(feetPrev<top-.05||feetNow>top+.001) continue;      // one-way: only land from above
+      if(pl.off) continue; const top=pl.y; if(feetPrev<top-.05||feetNow>top+.001) continue;      // one-way: only land from above
       if(P.x+hw*.8<pl.x-pl.w/2||P.x-hw*.8>pl.x+pl.w/2) continue;
       if(!landed||top>landed.y) landed=pl;
     }
@@ -251,6 +323,7 @@ function collidePlayer(P,dt){
       if(!P.ground&&hard){ P.squash=.5; Sfx.thud(); for(let k=0;k<6;k++) spawn(P.x+(Math.random()-.5)*.8,landed.y,.4,(Math.random()-.5)*3,.8,.5,.16,0xffffff,.45); }
       else if(!P.ground) P.squash=.22;
       P.ground=landed; P.stand=null; if(P.gas<CFG.tootGas) P.gas=CFG.tootGas;
+      if(landed.trap&&!(landed.crumble>0)&&!game.noHaz){ landed.crumble=.45; Sfx.clunk(); }
       if(landed.finish&&game.screen==='play') win();
       return;
     }
@@ -258,7 +331,7 @@ function collidePlayer(P,dt){
   P.ground=null; P.stand=null;
 }
 function stayGrounded(P){ // keep riding platforms / teammates that move
-  if(P.ground&&P.ground.mesh&&P.ground.mover){ P.x+=P.ground.dx||0; P.y+=P.ground.dy||0; }
+  const g=P.ground; if(!g) return; if(g.mover){ P.x+=g.dx||0; P.y+=g.dy||0; } if(g.conv) P.x+=g.conv*DT;
 }
 
 // ----- chain between neighbours (sorted by slot) -----
@@ -281,6 +354,9 @@ function chainStep(){
 
 // bots (buddy when playing solo)
 function botThink(P){
+  const pg=plateGroups.find(q=>!q.open&&P.ground===q.plat);
+  if(pg){ const free=pg.plates.filter(pl=>!pl.by||pl.by===P).sort((a,b)=>Math.abs(a.x-P.x)-Math.abs(b.x-P.x))[0];
+    if(free){ const dx=free.x-P.x; P.input={x:Math.abs(dx)>.12?clamp(dx,-1,1):0,j:0,h:0}; return; } }
   const humans=players.filter(p=>!p.bot&&p.out<=0); const T=humans[0]||players.find(p=>p!==P); if(!T){ P.input={x:0,j:0,h:0}; return; }
   const dx=T.x-P.x, dy=T.y-P.y; let x=Math.abs(dx)>1.4?Math.sign(dx):0, j=0;
   P._t=(P._t||0)+DT;
@@ -296,7 +372,12 @@ function botThink(P){
 function resetGame(){
   game.t=0; game.foamY=-14; game.cp={x:0,y:1.2,idx:-1}; game.elapsed=0; game.tootCount=0; game.falls=0; game.stars=0; game.resets=0;
   stars.forEach(s=>{ s.got=false; s.mesh.visible=true; }); flags.forEach(f=>{ f.got=false; f.cloth.material=mat(0x888888); });
-  players.forEach((P,i)=>{ P.x=-1.2+i*1.2; P.y=1.2; P.vx=P.vy=0; P.gas=CFG.tootGas; P.out=0; P.ground=null; });
+  game.hits=0; resetHazards();
+  players.forEach((P,i)=>{ P.x=-1.2+i*1.2; P.y=1.2; P.vx=P.vy=0; P.gas=CFG.tootGas; P.out=0; P.ground=null; P.stun=0; P.invuln=0; });
+}
+function resetHazards(){
+  for(const g of plateGroups){ g.open=false; g.timer=0; g.gates.forEach(p=>p.off=true); g.plates.forEach(pl=>pl.by=null); }
+  for(const p of traps){ p.off=false; p.crumble=0; p.respawn=0; } for(const g of memGroups){ g.hint=0; g.cool=0; } sections.forEach(q=>q.shown=false);
 }
 function startGame(){
   if(game.screen==='play'||game.screen==='count') return; if(players.length===0) return;
@@ -308,7 +389,7 @@ function startGame(){
 function win(){
   game.screen='win'; confetti(FIN.x,FIN.y+2,160); Sfx.win(); Sfx.cheer(2.5); Sfx.stopMusic();
   const s=Math.round(game.elapsed), m=Math.floor(s/60);
-  $('winStats').innerHTML=`⏱️ ${m}:${String(s%60).padStart(2,'0')} · ⭐ ${game.stars}/${stars.length} · 💨 ${game.tootCount} toots`;
+  $('winStats').innerHTML=`⏱️ ${m}:${String(s%60).padStart(2,'0')} · ⭐ ${game.stars}/${stars.length} · 💨 ${game.tootCount} toots · 💥 ${game.hits||0} bonks`;
   setTimeout(()=>{ if(game.screen==='win') $('win').style.display='flex'; },1800);
   players.forEach(P=>P.conn&&P.conn.send({t:'big',text:'YOU DID IT! 🎉',ms:3000}));
 }
@@ -318,17 +399,57 @@ function sendStat(P,forceMsg){ if(!P.conn) return; const lobby=game.screen==='lo
 
 function respawnTeam(){
   game.resets++; toast('Whoa, bubbly! Back to the flag 🚩','#ff9ad8'); Sfx.splash();
-  players.forEach((P,i)=>{ P.x=game.cp.x+(i-(players.length-1)/2)*.9; P.y=game.cp.y+1.4+i*.2; P.vx=P.vy=0; P.ground=null; P.out=0; P.gas=CFG.tootGas; });
+  players.forEach((P,i)=>{ P.x=game.cp.x+(i-(players.length-1)/2)*.9; P.y=game.cp.y+1.4+i*.2; P.vx=P.vy=0; P.ground=null; P.out=0; P.stun=0; P.invuln=1; P.gas=CFG.tootGas; });
   game.foamY=Math.min(game.foamY,game.cp.y-12);
   players.forEach(P=>P.conn&&P.conn.send({t:'buzz',ms:300}));
+}
+
+
+// =====================================================================
+//  OBSTACLES & TEAM PUZZLES
+// =====================================================================
+function zap(P,fx){ if(P.invuln>0||P.out>0) return; P.invuln=1.3; P.stun=.4; P.vx=(Math.sign(P.x-fx)||(Math.random()<.5?-1:1))*8.5; P.vy=Math.max(P.vy,10.5); P.ground=null; P.squash=.6; game.hits=(game.hits||0)+1;
+  Sfx.hit(); if(P.conn) P.conn.send({t:'buzz',ms:220}); for(let k=0;k<8;k++) spawn(P.x,P.y,.4,(Math.random()-.5)*7,Math.random()*5,0,.13,0xffe14a,.6,0,9); }
+function segDist(px,py,ax,ay,bx,by){ const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy, t=clamp(((px-ax)*dx+(py-ay)*dy)/l2,0,1); return Math.hypot(px-(ax+dx*t),py-(ay+dy*t)); }
+function obstacleStep(dt){
+  const alive=players.filter(p=>p.out<=0), T=game.t;
+  if(!game.noHaz){
+    for(const h of spinners){ const a=h.spd*T+h.ph, ex=Math.cos(a)*h.L, ey=Math.sin(a)*h.L;
+      for(const P of alive) if(Math.min(segDist(P.x,P.y,h.x-ex,h.y-ey,h.x+ex,h.y+ey),segDist(P.x,P.y-.4,h.x-ex,h.y-ey,h.x+ex,h.y+ey))<.62) zap(P,h.x); }
+    for(const l of lasers){ const by=l.y0+l.base+Math.sin(T*l.spd+l.ph)*l.amp;
+      for(const P of alive) if(Math.abs(P.x-l.cx)<l.hw+.3&&Math.abs(P.y-by)<.72) zap(P,l.cx+(P.x>l.cx?-1:1)*5); }
+    for(const s of stompers){ const h=stompH(s,T); if(h>2.2) continue; const cy=s.base+.65+h;
+      for(const P of alive) if(Math.abs(P.x-s.x)<1.2&&P.y+.6>cy-.6&&P.y-.6<cy+.6) zap(P,s.x); }
+  }
+  // glowing pads -> stairs
+  for(const g of plateGroups){
+    for(const pl of g.plates){ pl.by=null; for(const P of alive) if(P.ground===g.plat&&Math.abs(P.x-pl.x)<.75){ pl.by=P; break; } }
+    const nOn=g.plates.filter(pl=>pl.by).length, need=Math.min(players.length,g.plates.length);
+    if(!g.open&&nOn>=need&&need>0){ g.open=true; g.timer=12; g.gates.forEach(p=>p.off=false); toast('Stairs are up! Go go go! 🪜','#7dffa0'); Sfx.ready(); confetti(g.gates[1].x,g.gates[1].y+1,25); }
+    else if(g.open){ g.timer-=dt; if(g.timer<=0){ g.open=false; g.gates.forEach(p=>p.off=true); toast('Stairs went down! Step on the pads again','#ff9ad8'); Sfx.pause(); } }
+  }
+  // crumbling tiles
+  for(const p of traps){
+    if(p.crumble>0){ p.crumble-=dt; if(p.crumble<=0){ p.off=true; p.respawn=3.5; Sfx.crash&&Sfx.crash(); for(let k=0;k<8;k++) spawn(p.x+(Math.random()-.5)*p.w,p.y,.5,(Math.random()-.5)*3,-1-Math.random()*3,0,.2,0xbbbbbb,.7,1,4); } }
+    else if(p.respawn>0){ p.respawn-=dt; if(p.respawn<=0){ p.off=false; p.crumble=0; } } }
+  // memory path: flash the safe tiles whenever someone steps on the start pad
+  for(const g of memGroups){ if(g.hint>0) g.hint-=dt; if(g.cool>0) g.cool-=dt;
+    if(g.cool<=0&&alive.some(P=>P.ground===g.start)){ g.hint=4.5; g.cool=14; toast('Remember the green path! 🧠','#7dffa0'); } }
+  // hold button = plant yourself and reel in friends next to you in the chain
+  alive.forEach((A,i)=>{ if(!A.anchor) return; for(const B of [alive[i-1],alive[i+1]]){ if(!B) continue; const dx=A.x-B.x, dy=A.y-B.y, d=Math.hypot(dx,dy); if(d>1.7){ const k=Math.min(1,dt*10); B.vx+=(dx/d*8-B.vx)*k; B.vy+=(dy/d*9-B.vy)*k; } } });
+  // tutorial hints when the team gets near a new obstacle
+  const topY=Math.max(...players.map(p=>p.y)); for(const q of sections) if(!q.shown&&topY>=q.y){ q.shown=true; toast(q.msg,'#ffffff'); }
 }
 
 function updatePlay(dt){
   game.t+=dt; game.elapsed+=dt;
   // moving platforms
-  for(const p of movers){ const m=p.mover, nx=p.x0+Math.sin(game.t*m.spd+m.ph)*m.amp; p.dx=nx-p.x; p.dy=0; p.x=nx; p.mesh.position.x=p.x; }
+  for(const p of movers){ const m=p.mover, sn=Math.sin(game.t*m.spd+m.ph);
+    if(m.ax==='y'){ const ny=p.y0+m.amp+sn*m.amp; p.dy=ny-p.y; p.dx=0; p.y=ny; p.mesh.position.y=p.y-p.h/2; }
+    else { const nx=p.x0+sn*m.amp; p.dx=nx-p.x; p.dy=0; p.x=nx; p.mesh.position.x=p.x; } }
   for(const P of players){ if(P.out>0){ P.out-=dt; continue; } stayGrounded(P); }
   for(const P of players){ if(P.out>0) continue; stepPlayer(P,dt); }
+  obstacleStep(dt);
   chainStep();
   for(const P of players){ if(P.out>0) continue;
     // walls
@@ -411,7 +532,21 @@ function hudUI(){
 //  RENDER
 // =====================================================================
 const tmpV=new THREE.Vector3(), camPos=new THREE.Vector3(0,6,22), camLook=new THREE.Vector3(0,3,0);
+function hazardVisuals(dt,time){
+  const T=game.t;
+  for(const h of spinners) h.arm.rotation.z=h.spd*T+h.ph;
+  for(const l of lasers) l.mesh.position.y=l.y0+l.base+Math.sin(T*l.spd+l.ph)*l.amp;
+  for(const s of stompers){ const h=stompH(s,T); s.mesh.position.set(s.x+(h>4.1&&h<4.5?Math.sin(time*70)*.03:0),s.base+.65+h,.2); }
+  for(const p of plats){
+    if(p.tex) p.tex.offset.x-=p.conv/1.5*dt;
+    if(p.gate){ const g=plateGroups.find(q=>q.gates.includes(p)); const blink=g&&g.open&&g.timer<2.5&&((time*8)|0)%2; const a=p.off?.16:(blink?.45:1); p.bodyMat.opacity=p.topMat.opacity=a; p.topMat.emissive.set(p.off?0x000000:0x442200); }
+    if(p.trap||p.safe){ p.topMat.emissive.set(p.safe&&memGroups.some(q=>q.hint>0&&q.safe.includes(p))?0x22ff66:0x000000); p.topMat.emissiveIntensity=.9; }
+    if(p.trap){ if(p.off){ p.fv=(p.fv||0)+30*dt; p.fy=(p.fy||0)-p.fv*dt; p.mesh.position.y=p.y-p.h/2+p.fy; p.mesh.visible=p.fy>-16; } else { p.fv=0; p.fy=0; p.mesh.position.y=p.y-p.h/2; p.mesh.visible=true; p.mesh.position.x=p.x+(p.crumble>0?Math.sin(time*90)*.06:0); } }
+  }
+  for(const g of plateGroups) for(const pl of g.plates){ pl.ring.color.set(g.open?0x39ff7a:pl.by?0x39ff7a:0xff3b3b); pl.mesh.position.y=g.plat.y+(pl.by?.0:.04); }
+}
 function updateVisuals(dt,time){
+  hazardVisuals(dt,time);
   for(const P of players){
     const m=P.mesh, ud=m.userData; P.squash*=Math.pow(.0008,dt); const sq=P.squash;
     const moving=Math.abs(P.vx)>.5&&P.ground; if(moving) P.runPh+=dt*Math.abs(P.vx)*1.9; else P.runPh*=.85;
@@ -422,7 +557,7 @@ function updateVisuals(dt,time){
     ud.feet[0].position.y=-.52+Math.max(0,Math.sin(P.runPh))*.18+(P.ground?0:.12); ud.feet[1].position.y=-.52+Math.max(0,-Math.sin(P.runPh))*.18+(P.ground?0:.12);
     const up=P.ground?0:(P.vy>0?.9:.2), ap=P.anchor?-.15:0; ud.arms[0].position.y=.1+up*.3+ap+Math.sin(P.runPh)*.08; ud.arms[1].position.y=.1+up*.3+ap-Math.sin(P.runPh)*.08;
     const yaw=P.lookDir*.95; m.rotation.y=lerp(m.rotation.y,yaw,Math.min(1,dt*12));
-    m.position.set(P.x,P.y-CFG.playerH/2+.58,0); m.visible=P.out<=0;
+    m.position.set(P.x,P.y-CFG.playerH/2+.58,0); m.visible=P.out<=0&&(P.invuln<=0||((time*18)|0)%2===0);
     // tilt a little into the run
     m.rotation.z=lerp(m.rotation.z,-P.vx*.012,Math.min(1,dt*10));
   }
@@ -485,5 +620,5 @@ function frame(now){
 lobbyUI();
 requestAnimationFrame(frame);
 addEventListener('pointerdown',()=>{ try{ Sfx.resume&&Sfx.resume(); }catch(e){} },{once:true});
-window.__chain={game,players,addPlayer,startGame,plats,FIN,CFG,updatePlay,resetGame,stars};
+window.__chain={game,players,addPlayer,startGame,plats,FIN,CFG,updatePlay,resetGame,stars,plateGroups,memGroups,traps,spinners,lasers,stompers,movers,clearParts:()=>{ for(const p of parts){ scene.remove(p.m); p.m.material.dispose(); } parts.length=0; }};
 </script></body></html>
