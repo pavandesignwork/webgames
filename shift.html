@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Steel Shift</title>
 <link rel="stylesheet" href="ui.css">
 <style>
@@ -13,6 +13,12 @@
  #banner{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap}
  #banner b{display:block;font-size:54px;letter-spacing:10px;color:var(--c-gold-hi)} #banner span{font-size:var(--fs-lg);color:var(--c-text);letter-spacing:3px} #banner.show{animation:ban 2.6s forwards}
  @keyframes ban{0%{opacity:0;transform:translateX(-50%) scale(1.25)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+ body.tch #hints,body.tch #enl{display:none!important} body.tch #mini{bottom:auto;top:112px} body.tch #wbox{bottom:auto;top:290px}
+ #touch{position:fixed;inset:0;z-index:6;display:none;touch-action:none;-webkit-user-select:none;user-select:none;pointer-events:none}
+ #tlayer{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+ #tstick{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:34px;width:128px;height:128px;border-radius:50%;background:#ffffff22;border:3px solid #ffffff66;pointer-events:none} #tknob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#ffffffaa;box-shadow:0 0 8px #0006}
+ .tb{position:absolute;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 20px/1 'Arial Black',Arial,sans-serif;background:#10182acc;border:3px solid #ffffffaa;pointer-events:auto;touch-action:none;text-shadow:none;box-shadow:0 2px 10px #0008} .tb.on{transform:scale(.92);filter:brightness(1.5)}
+ #tb-fire{right:26px;bottom:40px;width:96px;height:96px;background:#c9381ccc;font-size:22px} #tb-jump{right:142px;bottom:34px;width:68px;height:68px;border-color:#7aa8ff;color:#9cc0ff} #tb-dash{right:34px;bottom:150px;width:68px;height:68px;border-color:#ff7a8a;color:#ff9aa8} #tb-xform{right:128px;bottom:118px;width:62px;height:62px;border-color:#5fe0b0;color:#7ff0c8} #tb-missile{right:208px;bottom:90px;width:56px;height:56px;font-size:16px} #tb-pause{left:50%;top:10px;margin-left:-22px;width:44px;height:44px;font-size:16px;opacity:.8}
  #bossbar,#stats,#mis{display:none!important}
  #ring,#lb,#hpbar,#enbar,#mission,#tag,#tagbar,#wbox,#enl,#mini,#top{zoom:.64} #hints{zoom:.8} #banner{zoom:.8}
  #speed{position:absolute;inset:0;opacity:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 50%,#fff0 0deg 5deg,#ffffffcc 5.4deg 5.8deg,#fff0 6.2deg 11deg);-webkit-mask:radial-gradient(circle at 50% 50%,#0000 34%,#000 78%);mask:radial-gradient(circle at 50% 50%,#0000 34%,#000 78%);transition:opacity .15s}
@@ -49,6 +55,8 @@
   <div id="hints"></div>
   <div id="vig"></div>
 </div>
+<div id="touch"><div id="tlayer"></div><div id="tstick"><div id="tknob"></div></div>
+  <div class="tb" id="tb-fire" data-k="fire">R2</div><div class="tb" id="tb-jump" data-k="jump">✕</div><div class="tb" id="tb-dash" data-k="dash">○</div><div class="tb" id="tb-xform" data-k="xform">△</div><div class="tb" id="tb-missile" data-k="missile">R1</div><div class="tb" id="tb-pause" data-k="pause">II</div></div>
 <div id="title" class="ui-screen" style="display:flex"><div class="side">
   <div class="ui-logo"><div class="l1">STEEL</div><div class="l2">SHIFT</div><div class="l3">ROBOT · VEHICLE · SEASIDE SHOWDOWN</div></div>
   <div class="ui-note" id="titleDesc" style="text-align:left;margin-top:var(--sp-4);font-size:var(--fs-md)">Travel through the old western town. Shift between a fighting robot and a fast vehicle, beat the outlaw machines at every stop, and take down the Iron Titan.</div>
@@ -70,7 +78,7 @@
   <div class="ui-hrow" style="margin-top:var(--sp-5);max-width:420px"><button class="ui-btn go big" id="startBtn" style="flex:1">▶ START</button></div>
   <div class="ui-note blink" style="text-align:left" id="startHint"><span class="ui-glyph ui-x">✕</span> press ✕ on your controller, or click START</div>
   <div class="ui-note" style="text-align:left"><a href="index.html" style="color:var(--c-text-dim)">‹ back to all games</a></div>
-  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 10 · thin outlines</div>
+  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 11 · mobile controls</div>
 </div></div>
 <div id="pause" class="ui-screen"><div class="side">
   <div class="ui-title md" style="text-align:left">PAUSED</div>
@@ -265,18 +273,27 @@ const rumble=(ms,s)=>{ try{ Input.rumble(ms,s); }catch(e){} };
 // ===================================================================== input: Kreo Mirage / any gamepad, plus keyboard + mouse
 const keys={}, taps={}; let mdx=0,mdy=0; const mb={};
 addEventListener('keydown',e=>{ if(e.repeat) return; keys[e.code]=true; taps[e.code]=true; if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault(); }); addEventListener('keyup',e=>keys[e.code]=false);
-addEventListener('mousedown',e=>{ if(G.state==='play'&&!document.pointerLockElement) renderer.domElement.requestPointerLock?.(); mb[e.button]=true; taps['M'+e.button]=true; }); addEventListener('mouseup',e=>mb[e.button]=false); addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousedown',e=>{ if(G.state==='play'&&!document.pointerLockElement) (!T.on&&renderer.domElement.requestPointerLock?.()); mb[e.button]=true; taps['M'+e.button]=true; }); addEventListener('mouseup',e=>mb[e.button]=false); addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('mousemove',e=>{ if(document.pointerLockElement){ mdx+=e.movementX; mdy+=e.movementY; } });
 document.addEventListener('pointerlockchange',()=>{ if(!document.pointerLockElement&&G.state==='play'&&!QS.get('test')) setState('pause'); });
 let padIdx=null; function getPad(){ const pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected); for(const p of pads) if(p.buttons.some(b=>b.pressed)){ padIdx=p.index; break; } return pads.find(p=>p.index===padIdx)||pads[0]||null; }
 const dz=(x,y)=>{ const m=Math.hypot(x,y); if(m<.2) return [0,0]; const k=Math.min(1,(m-.2)/.8)/m; return [x*k,y*k]; };
 const C={mx:0,my:0,rx:0,ry:0,fire:false,aim:false,gas:0,brake:0,sprint:false,boost:false,pad:false}, E1={}, prevB={};
+const T={on:false,mx:0,my:0,fire:false,jump:false,dash:false,xform:false,missile:false,pause:false};
+if(QS.get('touch')||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches)) T.on=true;
+{ const layer=$('tlayer'), base=$('tstick'), knob=$('tknob'); let sid=null, lid=null, lx=0, ly=0;
+  const R=56; const upd=(t)=>{ const r=base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=t.clientX-cx, dy=t.clientY-cy; const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } T.mx=dx/R; T.my=-dy/R; knob.style.transform='translate('+dx+'px,'+dy+'px)'; };
+  layer.addEventListener('touchstart',e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.clientX<innerWidth*.45&&sid===null){ sid=t.identifier; upd(t); } else if(lid===null){ lid=t.identifier; lx=t.clientX; ly=t.clientY; } } },{passive:false});
+  layer.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===sid) upd(t); else if(t.identifier===lid){ mdx+=(t.clientX-lx)*1.7; mdy+=(t.clientY-ly)*1.7; lx=t.clientX; ly=t.clientY; } } },{passive:false});
+  const end=e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===sid){ sid=null; T.mx=T.my=0; knob.style.transform=''; } else if(t.identifier===lid) lid=null; } };
+  layer.addEventListener('touchend',end,{passive:false}); layer.addEventListener('touchcancel',end,{passive:false});
+  document.querySelectorAll('.tb').forEach(b=>{ const k=b.dataset.k, on=e=>{ e.preventDefault(); T[k]=true; b.classList.add('on'); }, off=e=>{ e.preventDefault(); T[k]=false; b.classList.remove('on'); }; b.addEventListener('touchstart',on,{passive:false}); b.addEventListener('touchend',off,{passive:false}); b.addEventListener('touchcancel',off,{passive:false}); }); }
 function readInput(){ const gp=getPad(), n=gp?Input.named(gp):{}; C.pad=!!gp&&(C.pad||gp.buttons.some(b=>b.pressed)||Math.abs(n.lx)+Math.abs(n.ly)>.5);
   const [lx,ly]=dz(n.lx||0,n.ly||0), [rx,ry]=dz(n.rx||0,n.ry||0), kx=(keys.KeyD?1:0)-(keys.KeyA?1:0), ky=(keys.KeyW?1:0)-(keys.KeyS?1:0);
-  C.mx=clamp(lx+kx+(n.dright?1:0)-(n.dleft?1:0),-1,1); C.my=clamp(-ly+ky+(n.dup?1:0)-(n.ddown?1:0),-1,1); C.rx=rx; C.ry=ry;
+  C.mx=clamp(lx+kx+(n.dright?1:0)-(n.dleft?1:0),-1,1); C.my=clamp(-ly+ky+(n.dup?1:0)-(n.ddown?1:0)+T.my,-1,1); C.mx=clamp(C.mx+T.mx,-1,1); C.rx=rx; C.ry=ry;
   const r2=n.r2v!==undefined?n.r2v:(n.r2?1:0), l2=n.l2v!==undefined?n.l2v:(n.l2?1:0);
-  C.fire=r2>.3||!!mb[0]||!!keys.KeyJ; C.aim=false; C.boost=r2>.3||!!keys.ShiftLeft;   // R2 = shoot (robot) / turbo (vehicle). No aim button: the game aims for you.
-  const held={jump:!!(n.cross||keys.Space),dash:!!(n.circle||keys.ShiftLeft||keys.KeyC),melee:false,xform:!!(n.triangle||keys.KeyF),missile:!!(n.r1||keys.KeyR||mb[1]),pause:!!(n.options||keys.Escape||keys.KeyP),ok:!!(n.cross||keys.Enter||keys.Space),up:!!(n.dup||ly<-.6||keys.ArrowUp||keys.KeyW),down:!!(n.ddown||ly>.6||keys.ArrowDown||keys.KeyS)};
+  C.fire=r2>.3||!!mb[0]||!!keys.KeyJ||T.fire; C.aim=false; C.boost=r2>.3||!!keys.ShiftLeft||T.fire; if(T.on) C.pad=true;   // R2 = shoot (robot) / turbo (vehicle). No aim button: the game aims for you.
+  const held={jump:!!(n.cross||keys.Space||T.jump),dash:!!(n.circle||keys.ShiftLeft||keys.KeyC||T.dash),melee:false,xform:!!(n.triangle||keys.KeyF||T.xform),missile:!!(n.r1||keys.KeyR||mb[1]||T.missile),pause:!!(T.pause||n.options||keys.Escape||keys.KeyP),ok:!!(n.cross||keys.Enter||keys.Space),up:!!(n.dup||ly<-.6||keys.ArrowUp||keys.KeyW),down:!!(n.ddown||ly>.6||keys.ArrowDown||keys.KeyS)};
   for(const k in held){ E1[k]=held[k]&&!prevB[k]; prevB[k]=held[k]; } if(taps.Escape||taps.KeyP) E1.pause=true; if(taps.Enter) E1.ok=true; if(taps.KeyF) E1.xform=true; for(const k in taps) delete taps[k]; }
 
 // ===================================================================== state
@@ -464,11 +481,11 @@ function setHints(){ $('hints').innerHTML=chip('x','Jump')+chip('o','Dash')+chip
 // ===================================================================== flow
 function reset(){ for(const e of E) scene.remove(e.g); E.length=0; for(const b of boltPool){ b.on=false; b.m.visible=false; } for(const m of misPool){ m.on=false; m.g.visible=false; } for(const p of pickups) scene.remove(p.m); pickups.length=0; for(const r of rings) scene.remove(r.m); rings.length=0;
   Object.assign(P,{hp:100,heat:0,over:0,missiles:3,mReload:0,dashT:0,dashCd:0,inv:0,jumps:0,speed:0,boost:100,meleeT:0,meleeCd:0,vy:0,mode:'robot',morph:0,morphDir:0}); P.pos.set(0,0,14); P.mv.set(0,0,0); P.face=Math.PI; applyMorph(0); camYaw=0; camPitch=-.18; G.wave=0; G.zone=-1; G.fight=false; G.score=0; G.kills=0; G.queue=[]; if(engGain) engGain.gain.value=0; }
-function setState(s){ G.state=s; $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'||s==='win'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; G.sel=0; menuSel(); if(s!=='play'&&document.pointerLockElement) document.exitPointerLock(); }
-function startGame(){ ac(); reset(); setState('play'); setHints(); if(!G.test&&matchMedia('(pointer:fine)').matches&&!C.pad) renderer.domElement.requestPointerLock?.(); if(QS.get('stage')){ const i=+QS.get('stage')-1; P.pos.set(0,0,ZONES[i].z+30); G.zone=i-1; } }
+function setState(s){ G.state=s; $('touch').style.display=T.on&&(s==='play')?'block':'none'; if(T.on){ document.body.style.touchAction='none'; document.body.classList.add('tch'); } $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'||s==='win'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; G.sel=0; menuSel(); if(s!=='play'&&document.pointerLockElement) document.exitPointerLock(); }
+function startGame(){ ac(); reset(); setState('play'); setHints(); if(!G.test&&matchMedia('(pointer:fine)').matches&&!C.pad) (!T.on&&renderer.domElement.requestPointerLock?.()); if(QS.get('stage')){ const i=+QS.get('stage')-1; P.pos.set(0,0,ZONES[i].z+30); G.zone=i-1; } }
 function finish(win){ if(G.state!=='play') return; setState(win?'win':'over'); $('overT').textContent=win?'VICTORY':'GAME OVER'; $('overT').style.color=win?'var(--c-gold-hi)':''; $('overS').textContent=win?'The Iron Titan is down. The town is safe!':'The outlaws won this round. Shift back and try again.'; $('oSc').textContent=G.score; $('oWv').textContent=G.wave; $('oKl').textContent=G.kills; if(win) SND.wave(); }
 function menuSel(){ const items=[...document.querySelectorAll(G.state==='pause'?'#pmenu button':'#omenu button')]; items.forEach((b,i)=>b.classList.toggle('sel',i===G.sel)); }
-function menuAct(a){ if(a==='resume'){ setState('play'); if(!C.pad&&!G.test) renderer.domElement.requestPointerLock?.(); } else if(a==='restart') startGame(); else if(a==='quit') location.href='index.html'; }
+function menuAct(a){ if(a==='resume'){ setState('play'); if(!C.pad&&!G.test) (!T.on&&renderer.domElement.requestPointerLock?.()); } else if(a==='restart') startGame(); else if(a==='quit') location.href='index.html'; }
 document.querySelectorAll('#pmenu button,#omenu button').forEach(b=>b.onclick=()=>menuAct(b.dataset.a)); $('startBtn').onclick=startGame;
 let last=performance.now(), tAnim=0;
 function frame(now){ requestAnimationFrame(frame); const dt=Math.min(.05,(now-last)/1000); last=now; readInput(); tAnim+=dt; envUpdate(dt);
