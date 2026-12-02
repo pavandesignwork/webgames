@@ -9,14 +9,21 @@
  #cross::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
  #cross.aim{width:14px;height:14px;margin:-7px;border-color:var(--c-gold-hi)} #cross.fire{transform:scale(1.35)} #cross.car{display:none}
  #lock{position:absolute;display:none;transform:translate(-50%,-50%);border:3px solid var(--c-gold-hi);border-radius:50%;box-shadow:0 0 10px #ffcf6a,inset 0 0 8px #ffcf6a55;} #hitm{position:absolute;left:50%;top:50%;font:bold 30px var(--font-ui);color:#fff;margin:-18px 0 0 -10px;opacity:0;transition:opacity .25s;text-shadow:0 0 6px #f00} #hitm.on{opacity:1;transition:none}
- #top{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:var(--fs-md);letter-spacing:2px;white-space:nowrap}
+ #top{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:var(--fs-sm);letter-spacing:2px;white-space:nowrap;opacity:.9}
  #banner{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap}
  #banner b{display:block;font-size:54px;letter-spacing:10px;color:var(--c-gold-hi)} #banner span{font-size:var(--fs-lg);color:var(--c-text);letter-spacing:3px} #banner.show{animation:ban 2.6s forwards}
  @keyframes ban{0%{opacity:0;transform:translateX(-50%) scale(1.25)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
- #bossbar{position:absolute;left:50%;top:48px;transform:translateX(-50%);width:min(560px,70vw);display:none;color:#ffd0c0;font-size:var(--fs-sm);letter-spacing:3px}
- #stats{position:absolute;left:22px;bottom:22px;width:240px;font-size:var(--fs-sm)} #stats .lbl{display:flex;justify-content:space-between;margin-top:6px;letter-spacing:2px;font-size:var(--fs-xs)}
- #mis{position:absolute;right:24px;bottom:22px;text-align:right;font-size:var(--fs-sm);letter-spacing:2px} #mis i{display:inline-block;width:14px;height:26px;margin-left:5px;border-radius:3px 3px 6px 6px;background:var(--c-gold-hi);vertical-align:bottom;box-shadow:0 0 6px #ffcf6a} #mis i.off{background:#333;box-shadow:none}
- #mode{font-size:var(--fs-lg);letter-spacing:4px;color:var(--c-gold-hi);margin-bottom:4px}
+ #bossbar,#stats,#mis{display:none!important}
+ #ring{position:absolute;left:22px;top:16px;width:84px;height:84px;border-radius:50%;background:conic-gradient(#3aa0ff var(--p,100%),#14233f 0);display:grid;place-items:center;box-shadow:0 0 0 3px #0b1226,0 0 14px #3aa0ff66} #ring>div{width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#e8508a,#7a1a4a);display:grid;place-items:center;overflow:hidden} #ring svg{width:56px;height:56px}
+ #lb{position:absolute;left:84px;top:18px;background:#ffd23a;color:#222;font:900 13px/1 'Arial Black',Impact,sans-serif;padding:4px 7px;border-radius:5px;letter-spacing:1px;text-shadow:none}
+ #hpbar{position:absolute;left:116px;top:22px;width:min(460px,42vw);height:16px;background:#6a0d1c;border:2px solid #2a0610;box-shadow:0 0 0 1px #ff7a8a55} #hpbar #hp{display:block;height:100%;background:linear-gradient(#f0f2f6,#b8bcc8);transition:width .15s}
+ #enbar{position:absolute;left:116px;top:44px;width:min(460px,42vw);height:10px;background:#3a3010;border:2px solid #1a1608} #enbar #heat{display:block;height:100%;background:#ffd23a;transition:width .1s}
+ #mission{position:absolute;right:30px;top:16px;font:900 44px/1 'Arial Black',Impact,sans-serif;letter-spacing:2px;color:#ffb030;text-shadow:3px 3px 0 #8a3a00,0 0 12px #ff8a1a88;text-transform:uppercase}
+ #tag{position:absolute;right:30px;top:72px;min-width:260px;text-align:right;background:linear-gradient(90deg,#3a78c8cc,#6aa0e0cc);border:2px solid #cfe4ff99;padding:3px 12px;font:700 22px/1.2 var(--font-ui);color:#14305a;letter-spacing:1px;text-shadow:none} #tag i{display:inline-block;width:14px;height:14px;background:#7a2a8a;margin-right:8px;vertical-align:-1px}
+ #tagbar{position:absolute;right:30px;top:112px;width:min(420px,36vw);height:10px;background:#0b1226cc} #tagbar i{display:block;height:100%;background:linear-gradient(#fff,#bcd4ee);transition:width .2s}
+ #wbox{position:absolute;left:22px;bottom:196px;width:128px;height:66px;background:#1f7ab0aa;border:2px solid #8fd8ff;box-shadow:inset 0 0 14px #6fd0ff88;color:#dff6ff;text-shadow:none} #wbox svg{position:absolute;left:8px;top:6px;width:96px;height:36px} #ammo{position:absolute;right:6px;bottom:2px;font:900 22px/1 'Arial Black',Impact,sans-serif;letter-spacing:1px} #mode{position:absolute;left:8px;bottom:4px;font:700 11px var(--font-ui);letter-spacing:2px;margin:0;color:#bfeaff}
+ #enl{position:absolute;left:22px;bottom:172px;width:230px;color:#bfeaff;font:700 14px var(--font-ui);letter-spacing:2px;text-shadow:none;display:flex;align-items:center;gap:8px} #enl::after{content:'';flex:1;height:2px;background:#bfeaff99}
+ #mini{position:absolute;left:22px;bottom:18px;width:230px;height:150px;background:#1a78b8aa;border:2px solid #8fd8ff;box-shadow:inset 0 0 18px #6fd0ff66} #mini canvas{width:100%;height:100%;display:block} #compass{position:absolute;left:6px;bottom:6px;width:34px;height:34px;border-radius:50%;background:#0b1830cc;border:2px solid #8fd8ff;display:grid;place-items:center;font:900 13px/1 var(--font-ui);color:#ff6a5a}
  #hints{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);display:flex;gap:18px;white-space:nowrap;font-size:var(--fs-sm);transition:opacity 1s} #hints span{display:flex;align-items:center}
  #vig{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px #ff1a0a;opacity:0;transition:opacity .4s} #vig.on{opacity:.9;transition:none}
  #title,#pause,#over{padding:0;justify-content:flex-start;background:linear-gradient(90deg,#05070bf0 0,#05070bc0 36%,#05070b30 62%,#05070b00 80%)}
@@ -30,10 +37,12 @@
   <div id="cross"></div><div id="lock"></div><div id="hitm">✕</div>
   <div id="top"><span id="topText"></span></div>
   <div id="banner"><b id="banB"></b><span id="banS"></span></div>
-  <div id="bossbar"><b>THE IRON TITAN</b><div class="ui-bar boss"><i id="bossfill" style="width:100%"></i></div></div>
-  <div id="stats"><div id="mode">ROBOT</div><div class="ui-bar good"><i id="hp" style="width:100%"></i></div>
-    <div class="lbl"><span id="l2n">WEAPON HEAT</span></div><div class="ui-bar"><i id="heat" style="width:0%"></i></div></div>
-  <div id="mis"></div>
+  <div id="ring"><div><svg viewBox="0 0 64 64"><path d="M14 4l5 20h-4zM50 4l-5 20h4z" fill="#2c4ab8"/><rect x="16" y="18" width="32" height="30" rx="4" fill="#2c4ab8"/><rect x="22" y="32" width="20" height="16" fill="#b8bcc8"/><rect x="21" y="25" width="22" height="5" fill="#9ffcff"/><rect x="10" y="26" width="6" height="14" fill="#2c4ab8"/><rect x="48" y="26" width="6" height="14" fill="#2c4ab8"/></svg></div></div><div id="lb">△</div>
+  <div id="hpbar"><i id="hp" style="width:100%"></i></div><div id="enbar"><i id="heat" style="width:0%"></i></div>
+  <div id="mission">MISSION 1</div><div id="tag"><i></i><span id="tagT">MAIN STREET</span></div><div id="tagbar"><i id="tagfill" style="width:100%"></i></div>
+  <div id="bossbar"><i id="bossfill"></i></div><div id="stats"><div id="mode0"></div></div><div id="mis"></div>
+  <div id="wbox"><svg viewBox="0 0 96 36"><path d="M2 22h40v-6h18v-6h10v8h24v6H66v6H46l-6 8H30l4-8H2z" fill="none" stroke="#dff6ff" stroke-width="2"/></svg><span id="mode">ROBOT</span><span id="ammo">3/3</span></div><div id="enl"><span id="l2n">WEAPON HEAT</span></div>
+  <div id="mini"><canvas id="mm" width="460" height="300"></canvas><div id="compass">N</div></div>
   <div id="hints"></div>
   <div id="vig"></div>
 </div>
@@ -58,7 +67,7 @@
   <div class="ui-hrow" style="margin-top:var(--sp-5);max-width:420px"><button class="ui-btn go big" id="startBtn" style="flex:1">▶ START</button></div>
   <div class="ui-note blink" style="text-align:left" id="startHint"><span class="ui-glyph ui-x">✕</span> press ✕ on your controller, or click START</div>
   <div class="ui-note" style="text-align:left"><a href="index.html" style="color:var(--c-text-dim)">‹ back to all games</a></div>
-  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 5 · seaside town</div>
+  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 6 · new HUD</div>
 </div></div>
 <div id="pause" class="ui-screen"><div class="side">
   <div class="ui-title md" style="text-align:left">PAUSED</div>
@@ -400,7 +409,7 @@ function effectsUpdate(dt){ for(const t of tracers){ if(t.life>0){ t.life-=dt; i
 function waveSpec(w){ const q=[]; const n=(t,c)=>{ for(let i=0;i<c;i++) q.push(t); }; if(w===5){ q.push('boss'); n('walker',2); n('drone',2); } else { n('walker',1+w); n('drone',w>=2?w:1); n('heavy',w>=3?Math.floor((w-1)/2):0); } return q; }
 const ZONES=[{n:'MAIN STREET',z:-40},{n:'SHOP ROW',z:-120},{n:'TRAIN STATION',z:-200},{n:'CANAL BRIDGE',z:-280},{n:'CLOCK TOWER PLAZA',z:-360}];
 function banner(b,s=''){ $('banB').textContent=b; $('banS').textContent=s; const el=$('banner'); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
-function startZone(i){ G.zone=i; G.wave=i+1; G.queue=waveSpec(G.wave); G.fight=true; G.spawnT=0; banner(i===4?'THE IRON TITAN':ZONES[i].n,i===4?'Final showdown':'Clear out the machines'); SND.wave(); }
+function startZone(i){ G.zone=i; G.wave=i+1; G.queue=waveSpec(G.wave); G.total=G.queue.length; G.fight=true; G.spawnT=0; banner(i===4?'THE IRON TITAN':ZONES[i].n,i===4?'Final showdown':'Clear out the machines'); SND.wave(); }
 function wavesUpdate(dt){ if(!G.fight){ const nz=ZONES[G.zone+1]; if(!nz){ finish(true); return; } beacon.position.set(0,35,nz.z); beacon.visible=true; if(Math.hypot(P.pos.x,P.pos.z-nz.z)<34) startZone(G.zone+1); return; }
   beacon.visible=false; G.spawnT-=dt; if(G.queue.length&&G.spawnT<=0&&E.length<12){ spawnEnemy(G.queue.shift()); G.spawnT=G.zone===4&&G.queue.length>3?3:.9; }
   if(!G.queue.length&&!E.length){ G.fight=false; if(G.zone>=4){ finish(true); } else { G.score+=G.wave*150; banner('AREA CLEAR','+'+G.wave*150+' · head to '+ZONES[G.zone+1].n); P.hp=Math.min(P.max,P.hp+30); P.missiles=3; } } }
@@ -419,9 +428,19 @@ function cameraUpdate(dt){
   sunL.position.set(P.pos.x-40,70,P.pos.z+30); sunL.target.position.copy(P.pos); }
 let hudT={};
 function setT(id,v){ if(hudT[id]!==v){ hudT[id]=v; $(id).textContent=v; } }
+
+const mm=$('mm'), mx=mm.getContext('2d');
+function drawMini(){ const W=mm.width,Hh=mm.height,sc=3.4, cx=W/2, cy=Hh*.62, f=[-Math.sin(camYaw),-Math.cos(camYaw)], r=[Math.cos(camYaw),-Math.sin(camYaw)]; mx.clearRect(0,0,W,Hh); mx.strokeStyle='#bfeaff33'; mx.lineWidth=1; for(let x=0;x<=W;x+=46){ mx.beginPath(); mx.moveTo(x,0); mx.lineTo(x,Hh); mx.stroke(); } for(let y=0;y<=Hh;y+=46){ mx.beginPath(); mx.moveTo(0,y); mx.lineTo(W,y); mx.stroke(); }
+  const T=(x,z)=>{ const dx=x-P.pos.x, dz=z-P.pos.z; return [cx+(dx*r[0]+dz*r[1])*sc, cy-(dx*f[0]+dz*f[1])*sc]; };
+  mx.fillStyle='#e8f6ffaa'; for(const b of boxes){ if(Math.abs(b.minX-P.pos.x)>90&&Math.abs(b.maxX-P.pos.x)>90) continue; if(Math.abs(b.minZ-P.pos.z)>90&&Math.abs(b.maxZ-P.pos.z)>90) continue; const c=[[b.minX,b.minZ],[b.maxX,b.minZ],[b.maxX,b.maxZ],[b.minX,b.maxZ]].map(p=>T(p[0],p[1])); mx.beginPath(); mx.moveTo(c[0][0],c[0][1]); for(let k=1;k<4;k++) mx.lineTo(c[k][0],c[k][1]); mx.closePath(); mx.fill(); }
+  const nz=ZONES[G.zone+1]; if(nz&&!G.fight){ let [x,y]=T(0,nz.z); x=clamp(x,16,W-16); y=clamp(y,16,Hh-16); mx.strokeStyle='#ffd23a'; mx.lineWidth=4; mx.beginPath(); mx.arc(x,y,11,0,7); mx.stroke(); }
+  for(const e of E){ const [x,y]=T(e.pos.x,e.pos.z); if(x<0||x>W||y<0||y>Hh) continue; mx.fillStyle=e.type==='boss'?'#ff40a0':'#ff5a4a'; mx.beginPath(); mx.arc(x,y,e.type==='boss'?9:6,0,7); mx.fill(); }
+  mx.fillStyle='#ffd23a'; mx.beginPath(); mx.moveTo(cx,cy-14); mx.lineTo(cx+10,cy+10); mx.lineTo(cx,cy+5); mx.lineTo(cx-10,cy+10); mx.closePath(); mx.fill(); }
 function hudUpdate(){ const nz=ZONES[G.zone+1]; setT('topText',(G.fight?`STAGE ${G.wave}/5 · ${ZONES[G.zone].n} · ${E.length+G.queue.length} ENEMIES`:nz?`▶ GO TO ${nz.n} · ${Math.max(0,Math.round(Math.hypot(P.pos.x,P.pos.z-nz.z)-34))} m`:'')+`  ·  SCORE ${G.score}`); $('hp').style.width=(P.hp/P.max*100)+'%'; const car=P.mode==='car'; setT('mode',car?'VEHICLE':'ROBOT'); setT('l2n',car?'TURBO':P.over>0?'OVERHEATED':'WEAPON HEAT');
   $('heat').style.width=(car?P.boost:P.heat)+'%'; $('heat').style.background=car?'linear-gradient(90deg,#3ab0ff,#9ae8ff)':P.over>0?'#ff3a2a':'linear-gradient(90deg,#c9a24a,#ff6a2a)'; const mi=`MISSILES ${[0,1,2].map(i=>`<i class="${i<P.missiles?'':'off'}"></i>`).join('')}`; if(hudT.mis!==mi){ hudT.mis=mi; $('mis').innerHTML=mi; }
-  const cr=$('cross'); cr.className=car?'':(G.lock?'aim':'')+(C.fire&&P.over<=0?' fire':''); { const lk=$('lock'), L=G.lock; if(L&&E.includes(L)){ const v=V3(L.pos.x,L.pos.y+L.sp.cy,L.pos.z).project(camera); if(v.z<1){ lk.style.display='block'; lk.style.left=((v.x+1)/2*innerWidth)+'px'; lk.style.top=((1-v.y)/2*innerHeight)+'px'; const sz=clamp(L.sp.r*38/Math.max(.4,v.z+.3),34,120); lk.style.width=lk.style.height=sz+'px'; } else lk.style.display='none'; } else lk.style.display='none'; } const boss=E.find(e=>e.type==='boss'); $('bossbar').style.display=boss?'block':'none'; if(boss) $('bossfill').style.width=(boss.hp/boss.max*100)+'%'; }
+  const cr=$('cross'); cr.className=car?'':(G.lock?'aim':'')+(C.fire&&P.over<=0?' fire':''); { const lk=$('lock'), L=G.lock; if(L&&E.includes(L)){ const v=V3(L.pos.x,L.pos.y+L.sp.cy,L.pos.z).project(camera); if(v.z<1){ lk.style.display='block'; lk.style.left=((v.x+1)/2*innerWidth)+'px'; lk.style.top=((1-v.y)/2*innerHeight)+'px'; const sz=clamp(L.sp.r*38/Math.max(.4,v.z+.3),34,120); lk.style.width=lk.style.height=sz+'px'; } else lk.style.display='none'; } else lk.style.display='none'; } const boss=E.find(e=>e.type==='boss'); $('bossbar').style.display=boss?'block':'none'; if(boss) $('bossfill').style.width=(boss.hp/boss.max*100)+'%'; 
+  { const hpp=P.hp/P.max*100; $('ring').style.setProperty('--p',hpp+'%'); const bs=E.find(e=>e.type==='boss'); setT('mission','MISSION '+Math.max(1,G.wave)); setT('tagT',bs?'IRON TITAN':G.fight?ZONES[G.zone].n:(nz?nz.n:'VICTORY')); $('tagfill').style.width=(bs?bs.hp/bs.max*100:G.fight&&G.total?(E.length+G.queue.length)/G.total*100:0)+'%'; setT('ammo',String(P.missiles).padStart(2,'0')+'/03'); drawMini(); }
+}
 const chip=(k,t)=>`<span><span class="ui-glyph ui-${k}">${{x:'✕',o:'○',s:'□',t:'△'}[k]}</span>${t}</span>`;
 function setHints(){ $('hints').innerHTML=chip('x','Jump')+chip('o','Dash')+chip('t','Transform')+'<span><span class="ui-glyph" style="border-color:#fff;color:#fff;font-size:10px">R1</span>Missile</span>'+'<span><span class="ui-glyph" style="border-color:#ffcf6a;color:#ffcf6a;font-size:10px">R2</span>Shoot</span>'; $('hints').style.opacity=1; G.hintT=12; }
 
