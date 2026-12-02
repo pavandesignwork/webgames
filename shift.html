@@ -14,6 +14,7 @@
  #banner b{display:block;font-size:54px;letter-spacing:10px;color:var(--c-gold-hi)} #banner span{font-size:var(--fs-lg);color:var(--c-text);letter-spacing:3px} #banner.show{animation:ban 2.6s forwards}
  @keyframes ban{0%{opacity:0;transform:translateX(-50%) scale(1.25)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
  body.tch #hints,body.tch #enl{display:none!important} body.tch #mini{bottom:auto;top:112px} body.tch #wbox{bottom:auto;top:290px}
+ #padcard{position:fixed;right:4vw;top:50%;transform:translateY(-50%);display:none;z-index:30;width:210px;text-align:center;background:#101828dd;border:2px solid #ffffff44;border-radius:14px;padding:12px;color:#e8ecf4;font:700 13px/1.35 var(--font-ui,Arial);letter-spacing:1px;pointer-events:none} #padcard img{width:168px;height:168px;background:#fff;border-radius:8px;display:block;margin:6px auto;image-rendering:pixelated} #padcard b{display:block;font:900 30px/1.1 monospace;letter-spacing:8px;color:#ffd23a} #padcard .ok{color:#6af08a}
  #touch{position:fixed;inset:0;z-index:6;display:none;touch-action:none;-webkit-user-select:none;user-select:none;pointer-events:none}
  #tlayer{position:absolute;inset:0;pointer-events:auto;touch-action:none}
  #tstick{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:34px;width:128px;height:128px;border-radius:50%;background:#ffffff22;border:3px solid #ffffff66;pointer-events:none} #tknob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#ffffffaa;box-shadow:0 0 8px #0006}
@@ -55,6 +56,7 @@
   <div id="hints"></div>
   <div id="vig"></div>
 </div>
+<div id="padcard"><div>📱 USE YOUR PHONE AS CONTROLLER</div><img id="padQr" alt=""><div>scan with your phone camera<br>(code:)</div><b id="padCode">····</b><div id="padSt">waiting for phone…</div></div>
 <div id="touch"><div id="tlayer"></div><div id="tstick"><div id="tknob"></div></div>
   <div class="tb" id="tb-fire" data-k="fire">R2</div><div class="tb" id="tb-jump" data-k="jump">✕</div><div class="tb" id="tb-dash" data-k="dash">○</div><div class="tb" id="tb-xform" data-k="xform">△</div><div class="tb" id="tb-missile" data-k="missile">R1</div><div class="tb" id="tb-pause" data-k="pause">II</div></div>
 <div id="title" class="ui-screen" style="display:flex"><div class="side">
@@ -78,7 +80,7 @@
   <div class="ui-hrow" style="margin-top:var(--sp-5);max-width:420px"><button class="ui-btn go big" id="startBtn" style="flex:1">▶ START</button></div>
   <div class="ui-note blink" style="text-align:left" id="startHint"><span class="ui-glyph ui-x">✕</span> press ✕ on your controller, or click START</div>
   <div class="ui-note" style="text-align:left"><a href="index.html" style="color:var(--c-text-dim)">‹ back to all games</a></div>
-  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 11 · mobile controls</div>
+  <div class="ui-note" style="text-align:left;color:var(--c-gold-hi)">version 12 · phone controller</div>
 </div></div>
 <div id="pause" class="ui-screen"><div class="side">
   <div class="ui-title md" style="text-align:left">PAUSED</div>
@@ -91,6 +93,7 @@
   <nav class="ui-menu" id="omenu"><button class="ui-menu-item sel" data-a="restart">TRY AGAIN</button><button class="ui-menu-item" data-a="quit">QUIT TO MENU</button></nav>
 </div></div>
 <script src="input.js"></script>
+<script src="vendor/peerjs.min.js"></script><script src="netlink.js"></script><script src="vendor/qrcode.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -268,7 +271,7 @@ const SND={ shot(){ nz(.09,'highpass',1800,600,.22); tn(420,120,.08,'square',.06
   function playSample(n,vol,cut){ const a=ac(); if(!a||!BUF[n]) return false; const src=a.createBufferSource(), g=a.createGain(); src.buffer=BUF[n]; g.gain.value=vol; src.connect(g); g.connect(a.destination); src.start(); if(cut) { g.gain.setValueAtTime(vol,a.currentTime+cut-.15); g.gain.linearRampToValueAtTime(0,a.currentTime+cut); src.stop(a.currentTime+cut); } return true; }
   for(const k in MAP){ const orig=SND[k], [f,v]=MAP[k], cut={shot:.7,boom:3,xform:3.5,missile:2.4,wave:3.5,stomp:1.2,roar:3.5}[k]||0; SND[k]=function(...a){ if(!playSample(k,v,cut)) orig.apply(SND,a); }; }
   addEventListener('pointerdown',load,{once:true}); addEventListener('keydown',load,{once:true}); function load(){ const a=ac(); if(!a) return; for(const k in MAP) fetch('assets/sfx/'+MAP[k][0]+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>a.decodeAudioData(b)).then(d=>BUF[k]=d).catch(()=>{}); } }
-const rumble=(ms,s)=>{ try{ Input.rumble(ms,s); }catch(e){} };
+const rumble=(ms,s)=>{ try{ Input.rumble(ms,s); }catch(e){} try{ padConn&&padConn.send({t:'vib',ms}); }catch(e){} };
 
 // ===================================================================== input: Kreo Mirage / any gamepad, plus keyboard + mouse
 const keys={}, taps={}; let mdx=0,mdy=0; const mb={};
@@ -279,7 +282,7 @@ document.addEventListener('pointerlockchange',()=>{ if(!document.pointerLockElem
 let padIdx=null; function getPad(){ const pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected); for(const p of pads) if(p.buttons.some(b=>b.pressed)){ padIdx=p.index; break; } return pads.find(p=>p.index===padIdx)||pads[0]||null; }
 const dz=(x,y)=>{ const m=Math.hypot(x,y); if(m<.2) return [0,0]; const k=Math.min(1,(m-.2)/.8)/m; return [x*k,y*k]; };
 const C={mx:0,my:0,rx:0,ry:0,fire:false,aim:false,gas:0,brake:0,sprint:false,boost:false,pad:false}, E1={}, prevB={};
-const T={on:false,mx:0,my:0,fire:false,jump:false,dash:false,xform:false,missile:false,pause:false};
+const T={on:false,pad:false,mx:0,my:0,fire:false,jump:false,dash:false,xform:false,missile:false,pause:false};
 if(QS.get('touch')||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches)) T.on=true;
 { const layer=$('tlayer'), base=$('tstick'), knob=$('tknob'); let sid=null, lid=null, lx=0, ly=0;
   const R=56; const upd=(t)=>{ const r=base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=t.clientX-cx, dy=t.clientY-cy; const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } T.mx=dx/R; T.my=-dy/R; knob.style.transform='translate('+dx+'px,'+dy+'px)'; };
@@ -288,12 +291,20 @@ if(QS.get('touch')||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').
   const end=e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===sid){ sid=null; T.mx=T.my=0; knob.style.transform=''; } else if(t.identifier===lid) lid=null; } };
   layer.addEventListener('touchend',end,{passive:false}); layer.addEventListener('touchcancel',end,{passive:false});
   document.querySelectorAll('.tb').forEach(b=>{ const k=b.dataset.k, on=e=>{ e.preventDefault(); T[k]=true; b.classList.add('on'); }, off=e=>{ e.preventDefault(); T[k]=false; b.classList.remove('on'); }; b.addEventListener('touchstart',on,{passive:false}); b.addEventListener('touchend',off,{passive:false}); b.addEventListener('touchcancel',off,{passive:false}); }); }
+
+// ---- phone-as-controller: the phone scans the QR on the title screen and sends its stick / buttons here
+let padConn=null; const padCode={v:''};
+{ NetLink.setPrefix('pdw-webgames-shift-');
+  const onMsg=m=>{ if(!m||m.t!=='in') return; T.mx=+m.mx||0; T.my=+m.my||0; mdx+=+m.dx||0; mdy+=+m.dy||0; const b=m.b||{}; for(const k of ['fire','jump','dash','xform','missile','pause']) T[k]=!!b[k]; };
+  NetLink.host({ onCode:c=>{ padCode.v=c; $('padCode').textContent=c; const url=new URL('shiftpad.html',location.href).href.split('?')[0]+'?code='+c+(NetLink.LOCAL?'&local':''); try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('padQr').src=q.createDataURL(5,1); }catch(e){} },
+    onConn:c=>{ if(padConn&&padConn!==c) try{ padConn.close(); }catch(e){} padConn=c; T.pad=true; $('padSt').className='ok'; $('padSt').textContent='✓ phone connected'; c.on('data',onMsg); c.on('close',()=>{ if(padConn===c){ padConn=null; T.pad=false; T.mx=T.my=0; for(const k of ['fire','jump','dash','xform','missile','pause']) T[k]=false; $('padSt').className=''; $('padSt').textContent='waiting for phone…'; } }); },
+    onError:e=>{ $('padSt').textContent='phone link unavailable'; } }); }
 function readInput(){ const gp=getPad(), n=gp?Input.named(gp):{}; C.pad=!!gp&&(C.pad||gp.buttons.some(b=>b.pressed)||Math.abs(n.lx)+Math.abs(n.ly)>.5);
   const [lx,ly]=dz(n.lx||0,n.ly||0), [rx,ry]=dz(n.rx||0,n.ry||0), kx=(keys.KeyD?1:0)-(keys.KeyA?1:0), ky=(keys.KeyW?1:0)-(keys.KeyS?1:0);
   C.mx=clamp(lx+kx+(n.dright?1:0)-(n.dleft?1:0),-1,1); C.my=clamp(-ly+ky+(n.dup?1:0)-(n.ddown?1:0)+T.my,-1,1); C.mx=clamp(C.mx+T.mx,-1,1); C.rx=rx; C.ry=ry;
   const r2=n.r2v!==undefined?n.r2v:(n.r2?1:0), l2=n.l2v!==undefined?n.l2v:(n.l2?1:0);
-  C.fire=r2>.3||!!mb[0]||!!keys.KeyJ||T.fire; C.aim=false; C.boost=r2>.3||!!keys.ShiftLeft||T.fire; if(T.on) C.pad=true;   // R2 = shoot (robot) / turbo (vehicle). No aim button: the game aims for you.
-  const held={jump:!!(n.cross||keys.Space||T.jump),dash:!!(n.circle||keys.ShiftLeft||keys.KeyC||T.dash),melee:false,xform:!!(n.triangle||keys.KeyF||T.xform),missile:!!(n.r1||keys.KeyR||mb[1]||T.missile),pause:!!(T.pause||n.options||keys.Escape||keys.KeyP),ok:!!(n.cross||keys.Enter||keys.Space),up:!!(n.dup||ly<-.6||keys.ArrowUp||keys.KeyW),down:!!(n.ddown||ly>.6||keys.ArrowDown||keys.KeyS)};
+  C.fire=r2>.3||!!mb[0]||!!keys.KeyJ||T.fire; C.aim=false; C.boost=r2>.3||!!keys.ShiftLeft||T.fire; if(T.on||T.pad) C.pad=true;   // R2 = shoot (robot) / turbo (vehicle). No aim button: the game aims for you.
+  const held={jump:!!(n.cross||keys.Space||T.jump),dash:!!(n.circle||keys.ShiftLeft||keys.KeyC||T.dash),melee:false,xform:!!(n.triangle||keys.KeyF||T.xform),missile:!!(n.r1||keys.KeyR||mb[1]||T.missile),pause:!!(T.pause||n.options||keys.Escape||keys.KeyP),ok:!!(n.cross||T.jump||keys.Enter||keys.Space),up:!!(n.dup||T.my>.6||ly<-.6||keys.ArrowUp||keys.KeyW),down:!!(n.ddown||T.my<-.6||ly>.6||keys.ArrowDown||keys.KeyS)};
   for(const k in held){ E1[k]=held[k]&&!prevB[k]; prevB[k]=held[k]; } if(taps.Escape||taps.KeyP) E1.pause=true; if(taps.Enter) E1.ok=true; if(taps.KeyF) E1.xform=true; for(const k in taps) delete taps[k]; }
 
 // ===================================================================== state
@@ -481,7 +492,7 @@ function setHints(){ $('hints').innerHTML=chip('x','Jump')+chip('o','Dash')+chip
 // ===================================================================== flow
 function reset(){ for(const e of E) scene.remove(e.g); E.length=0; for(const b of boltPool){ b.on=false; b.m.visible=false; } for(const m of misPool){ m.on=false; m.g.visible=false; } for(const p of pickups) scene.remove(p.m); pickups.length=0; for(const r of rings) scene.remove(r.m); rings.length=0;
   Object.assign(P,{hp:100,heat:0,over:0,missiles:3,mReload:0,dashT:0,dashCd:0,inv:0,jumps:0,speed:0,boost:100,meleeT:0,meleeCd:0,vy:0,mode:'robot',morph:0,morphDir:0}); P.pos.set(0,0,14); P.mv.set(0,0,0); P.face=Math.PI; applyMorph(0); camYaw=0; camPitch=-.18; G.wave=0; G.zone=-1; G.fight=false; G.score=0; G.kills=0; G.queue=[]; if(engGain) engGain.gain.value=0; }
-function setState(s){ G.state=s; $('touch').style.display=T.on&&(s==='play')?'block':'none'; if(T.on){ document.body.style.touchAction='none'; document.body.classList.add('tch'); } $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'||s==='win'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; G.sel=0; menuSel(); if(s!=='play'&&document.pointerLockElement) document.exitPointerLock(); }
+function setState(s){ G.state=s; $('padcard').style.display=(s==='title'||s==='pause')&&!T.on?'block':'none'; $('touch').style.display=T.on&&(s==='play')?'block':'none'; if(T.on){ document.body.style.touchAction='none'; document.body.classList.add('tch'); } $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'||s==='win'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; G.sel=0; menuSel(); if(s!=='play'&&document.pointerLockElement) document.exitPointerLock(); }
 function startGame(){ ac(); reset(); setState('play'); setHints(); if(!G.test&&matchMedia('(pointer:fine)').matches&&!C.pad) (!T.on&&renderer.domElement.requestPointerLock?.()); if(QS.get('stage')){ const i=+QS.get('stage')-1; P.pos.set(0,0,ZONES[i].z+30); G.zone=i-1; } }
 function finish(win){ if(G.state!=='play') return; setState(win?'win':'over'); $('overT').textContent=win?'VICTORY':'GAME OVER'; $('overT').style.color=win?'var(--c-gold-hi)':''; $('overS').textContent=win?'The Iron Titan is down. The town is safe!':'The outlaws won this round. Shift back and try again.'; $('oSc').textContent=G.score; $('oWv').textContent=G.wave; $('oKl').textContent=G.kills; if(win) SND.wave(); }
 function menuSel(){ const items=[...document.querySelectorAll(G.state==='pause'?'#pmenu button':'#omenu button')]; items.forEach((b,i)=>b.classList.toggle('sel',i===G.sel)); }
