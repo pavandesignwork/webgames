@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1440"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Chain Buddies: phone controller</title>
+<style>
+ *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ html,body{margin:0;height:100%;color:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;overscroll-behavior:none;
+   background:radial-gradient(circle at 20% 10%,#2b6fd8 0,transparent 45%),radial-gradient(circle at 90% 90%,#ff7ad955 0,transparent 40%),linear-gradient(#1c2f78,#0e1440)}
+ button{font:inherit;cursor:pointer}
+ #join{display:flex;align-items:center;justify-content:center;height:100%;padding:16px;overflow:auto}
+ .jcard{width:min(400px,100%);background:#1c2a66e8;border:3px solid #5b86ff;border-radius:28px;padding:22px 22px 18px;text-align:center;box-shadow:0 14px 40px #0009}
+ .logo{font-weight:900;line-height:.95;transform:rotate(-3deg);margin:2px 0 8px;font-size:44px;color:#ffd84a;-webkit-text-stroke:3px #20307a;text-shadow:0 4px 0 #20307a}
+ .logo small{display:block;font-size:34px;color:#ff7ad9}
+ .pill{display:inline-block;background:#20307a;border-radius:999px;padding:4px 14px;font-size:13px;font-weight:bold;margin-bottom:12px}
+ .lbl{display:block;text-align:left;font-size:13px;font-weight:bold;opacity:.8;margin:10px 4px 6px}
+ .codewrap{display:flex;align-items:center;background:#0e1440;border:3px solid #ffd84a;border-radius:18px;padding:4px 8px}
+ .codewrap span{font-size:22px;font-weight:900;font-style:italic;color:#ffd84a;padding-left:6px}
+ input{font:inherit;color:#fff;background:transparent;border:0;outline:none;user-select:text;-webkit-user-select:text}
+ #code{font-size:40px;font-weight:900;letter-spacing:10px;width:100%;text-align:center}
+ #name{font-size:22px;width:100%;background:#0e1440;border:3px solid #5b86ff;border-radius:16px;padding:10px 14px}
+ #go{margin-top:18px;width:100%;font-size:28px;font-weight:900;padding:14px;border:0;border-radius:22px;color:#3a2a00;background:linear-gradient(#ffe066,#ffb300);box-shadow:0 6px 0 #a06a00}
+ #go:active{transform:translateY(4px);box-shadow:0 2px 0 #a06a00} #go:disabled{filter:grayscale(.6) brightness(.8)}
+ #err{color:#ff9ab0;min-height:1.3em;margin:10px 0 0;font-weight:bold}
+ .hint{font-size:13px;opacity:.75;margin:6px 0 0}
+ #pad{display:none;position:fixed;inset:0}
+ #top{position:absolute;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));height:50px;display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;background:#1c2a66e8;border-radius:26px;z-index:4}
+ #chip{width:40px;height:40px;border-radius:50%;border:3px solid #fff;flex:none;background:#fff2}
+ #who{font-weight:900;font-size:17px;white-space:nowrap;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
+ #status{flex:1;text-align:center;font-weight:bold;font-size:16px;color:#ffe066;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #pips{display:flex;gap:6px} #pips i{width:16px;height:16px;border-radius:50%;background:#a6ef2b;box-shadow:0 0 8px #a6ef2b;transition:.15s} #pips i.off{background:#ffffff22;box-shadow:none}
+ #foot{position:absolute;inset:calc(66px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(10px + env(safe-area-inset-bottom)) env(safe-area-inset-left);display:flex;gap:10px;padding:6px 10px}
+ .grp{display:flex;gap:10px;flex:1}
+ .btn{flex:1;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;font-weight:900;touch-action:none;
+   background:linear-gradient(#5b86ff,#3b52d6);border:3px solid #ffffff44;box-shadow:0 8px 0 #22307e,inset 0 3px 0 #ffffff40;transition:transform .05s}
+ .btn span{font-size:56px;line-height:1.05;filter:drop-shadow(0 3px 0 #0004)}
+ .btn.on{transform:translateY(6px);box-shadow:0 2px 0 #22307e,inset 0 3px 0 #ffffff40;filter:brightness(1.25)}
+ #jump{flex:1.6;background:linear-gradient(#c8ff4a,#7fcf0d);color:#1a2b00;box-shadow:0 8px 0 #4a7a00,0 0 30px #a6ef2b55,inset 0 3px 0 #ffffff70}
+ #jump.on{box-shadow:0 2px 0 #4a7a00,0 0 50px #a6ef2baa}
+ #hold{flex:.8;background:linear-gradient(#ffb74d,#f57c00);box-shadow:0 8px 0 #8a4600,inset 0 3px 0 #ffffff50;font-size:15px}
+ #hold.on{box-shadow:0 2px 0 #8a4600}
+ #hold span{font-size:40px}
+ #right{display:flex;gap:10px;flex:1.5}
+ #startBtn{position:absolute;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:7;display:none;font-size:24px;font-weight:900;padding:12px 30px;border:3px solid #fff;border-radius:999px;color:#3a2a00;background:linear-gradient(#ffe066,#ffb300);box-shadow:0 6px 0 #a06a00}
+ #flash{position:fixed;inset:0;pointer-events:none;z-index:8;background:#ff3b3b;opacity:0;transition:opacity .35s}
+ #big{position:absolute;inset:64px 0 0 0;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:900;color:#fff;-webkit-text-stroke:4px #20307a;text-shadow:0 6px 0 #20307a;pointer-events:none;z-index:9;text-align:center;padding:0 20px}
+ @media (orientation:portrait){ #foot{flex-direction:column-reverse} #right{flex:1.2} .grp{flex:1} #status{font-size:13px} #who{display:none} }
+</style></head><body>
+<div id="join"><div class="jcard">
+  <div class="logo">CHAIN<small>BUDDIES!</small></div>
+  <div class="pill">📱 Phone controller</div>
+  <label class="lbl" for="code">ROOM CODE (on the TV)</label>
+  <div class="codewrap"><span>CHAIN-</span><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"></div>
+  <label class="lbl" for="name">YOUR NAME</label>
+  <input id="name" maxlength="12" placeholder="e.g. Captain Toot" autocomplete="off">
+  <button id="go">JOIN GAME ⛓️</button>
+  <p id="err"></p>
+  <p class="hint">Turn your phone sideways for the best fit</p>
+</div></div>
+<div id="pad">
+  <div id="top"><div id="chip"></div><div id="who"></div><div id="status">Connecting…</div><div id="pips"><i></i><i></i></div></div>
+  <button id="startBtn">▶ START</button>
+  <div id="foot">
+    <div class="grp"><div class="btn" id="bl"><span>◀</span></div><div class="btn" id="br"><span>▶</span></div></div>
+    <div id="right"><div class="btn" id="hold"><span>⚓</span>HOLD</div><div class="btn" id="jump"><span>💨</span>JUMP</div></div>
+  </div>
+  <div id="big"></div>
+</div>
+<div id="flash"></div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="netlink.js"></script>
+<script>
+NetLink.setPrefix('pdw-webgames-chain-');
+const $=id=>document.getElementById(id);
+['gesturestart','gesturechange','dblclick'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{ if(e.target.tagName!=='INPUT') e.preventDefault(); },{passive:false});
+function haptic(ms){ if(navigator.vibrate) navigator.vibrate(ms); }
+function flash(col,ms){ const f=$('flash'); f.style.background=col; f.style.transition='none'; f.style.opacity=.45; requestAnimationFrame(()=>{ f.style.transition=`opacity ${ms||350}ms`; f.style.opacity=0; }); }
+const qs=new URLSearchParams(location.search);
+if(qs.get('code')) $('code').value=qs.get('code');
+$('name').value=localStorage.getItem('chain-name')||'';
+let conn=null, st={l:0,r:0,j:0,h:0}, lastSent='', btnMode='start';
+
+$('go').onclick=async()=>{
+  const code=$('code').value.replace(/\D/g,'').slice(-4); if(code.length!==4){ $('err').textContent='Type the 4-digit code from the game screen.'; return; }
+  const name=($('name').value.trim()||'Player').slice(0,12); localStorage.setItem('chain-name',name);
+  $('err').textContent='Connecting…'; $('go').disabled=true;
+  try{ document.documentElement.requestFullscreen&&await document.documentElement.requestFullscreen(); screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(e){}
+  try{ navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
+  NetLink.join(code,{
+    onOpen:c=>{ conn=c; conn.send({t:'hello',name}); conn.on('data',onMsg); conn.on('close',()=>{ setStatus('Disconnected 😢'); show('Disconnected',0); });
+      $('join').style.display='none'; $('pad').style.display='block'; $('who').textContent=name; setStatus('Joined! Waiting…'); },
+    onError:m=>{ $('err').textContent=m; $('go').disabled=false; }
+  });
+};
+function setStatus(t){ $('status').textContent=t; }
+let bigT=0; function show(t,ms=1200){ $('big').textContent=t; clearTimeout(bigT); if(ms) bigT=setTimeout(()=>$('big').textContent='',ms); }
+function onMsg(m){
+  if(m.t==='welcome'){ $('chip').style.background=m.color; $('who').textContent=m.name; }
+  if(m.t==='full'){ setStatus('Game is full (4 players)'); }
+  if(m.t==='stat'){ if(m.msg) setStatus(m.msg); const p=$('pips').children; for(let i=0;i<2;i++) p[i].classList.toggle('off',i>=m.gas);
+    $('startBtn').style.display=m.canStart?'block':'none'; btnMode=m.lobby?'start':'pause'; $('startBtn').textContent=m.lobby?'▶ START GAME':'⏸'; }
+  if(m.t==='big') show(m.text,m.ms||1200);
+  if(m.t==='buzz'){ if(navigator.vibrate) navigator.vibrate(m.ms||100); if((m.ms||0)>=150) flash('#3b9bff',m.ms+200); }
+}
+function hold(el,key){
+  const on=e=>{ e.preventDefault(); el.setPointerCapture&&el.setPointerCapture(e.pointerId); el.classList.add('on'); st[key]=1; send(true); haptic(key==='j'?25:10); };
+  const off=e=>{ el.classList.remove('on'); st[key]=0; send(true); };
+  el.addEventListener('pointerdown',on); el.addEventListener('pointerup',off); el.addEventListener('pointercancel',off); el.addEventListener('lostpointercapture',off);
+}
+hold($('bl'),'l'); hold($('br'),'r'); hold($('jump'),'j'); hold($('hold'),'h');
+$('startBtn').onclick=()=>{ if(conn) conn.send({t:btnMode}); haptic(20); };
+function send(force){ if(!conn) return; const k=JSON.stringify(st); if(force||k!==lastSent){ lastSent=k; conn.send(Object.assign({t:'in'},st)); } }
+setInterval(()=>send(false),50); setInterval(()=>send(true),500);
+</script></body></html>

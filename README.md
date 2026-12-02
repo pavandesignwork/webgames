@@ -6,6 +6,7 @@ Two small browser games built to work with a Bluetooth gamepad (made for a Kreo 
 - **Dig & Load** (`dig.html`): a construction game with a digger, loader, bulldozer and crane. 8 jobs with stars, free play, a garage for upgrades, and a 2-player split-screen battle.
 - **The Great Toot Marathon** (`race.html`): a wobbly physics race for 1–3 players in stacked split screen. Players can use their phones as controllers (`pad.html`, join with the 4-digit code or QR).
 - **Toot Tub Rapids** (`tub.html`): a 3D co-op river ride (three.js). Up to 3 players share one bubble-bath tub; each controls a toot jet, so you must toot together to go straight. Phones work as controllers.
+- **Chain Buddies** (`chain.html`): co-op tower climb in 3D (three.js). 2–4 players are chained together on one shared screen and climb to the golden duck. Jump, double-toot (💨) and ⚓ hold to plant yourself and reel friends in. Five zones with real obstacles: spinning spike bars, laser gates, stompers, conveyor belts, lifts, and team puzzles: everyone must stand on a glowing pad to raise a staircase, and a memory path where the safe tiles flash once and the fake ones crumble. Hits only bonk you (no game over). Join with phones (`chainpad.html`, QR/4-digit code), a gamepad (✕ jump, □ hold, stick/D-pad) or the keyboard (arrows+↑↓ and A/D/W/S). Solo? A buddy bot joins you (it even steps on pads).
 - **Star Catcher** (`stars.html`): catch falling stars, collect hearts, dodge rocks.
 
 ## Playing with the controller
