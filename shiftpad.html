@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>Steel Shift · phone controller</title>
+<style>
+ *{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-sizing:border-box}
+ html,body{margin:0;height:100%;touch-action:none;overscroll-behavior:none;background:radial-gradient(ellipse at 30% 20%,#1d2436 0,#0b0d14 70%);color:#e8ecf4;font:16px system-ui,Arial,sans-serif}
+ #join{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px} #join .p{width:min(420px,94vw);text-align:center;background:#161c2ccc;border:1px solid #ffffff22;border-radius:14px;padding:22px}
+ h1{margin:0 0 4px;font:900 28px/1 'Arial Black',Arial,sans-serif;letter-spacing:3px;color:#ffd23a} .tag{color:#9aa4b8;margin-bottom:14px;font-size:14px}
+ input{width:100%;font:900 40px/1.2 monospace;text-align:center;letter-spacing:12px;background:#0b0f1a;border:2px solid #ffffff33;border-radius:10px;color:#fff;padding:8px} button.go{width:100%;margin-top:12px;font:900 20px 'Arial Black',Arial;padding:14px;border:0;border-radius:10px;background:#ffd23a;color:#222} #err{color:#ff8a7a;min-height:1.3em;margin-top:8px;font-size:14px} .note{color:#8a94a8;font-size:13px;margin-top:10px}
+ #pad{position:fixed;inset:0;display:none}
+ #stickZone{position:absolute;left:0;top:0;bottom:0;width:42%} #lookZone{position:absolute;left:42%;top:0;bottom:0;right:0}
+ #lookZone .tip{position:absolute;left:10%;top:40%;color:#ffffff22;letter-spacing:2px;pointer-events:none;font-size:15px}
+ .base{position:fixed;width:150px;height:150px;margin:-75px;border-radius:50%;border:3px solid #ffffff40;background:#ffffff10;pointer-events:none;display:none} .knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7a7a84,#2a2a30);border:3px solid #ffffff50}
+ .tb{position:absolute;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 22px/1 'Arial Black',Arial,sans-serif;background:#10182add;border:3px solid #ffffffaa;touch-action:none;box-shadow:0 3px 12px #000a} .tb.on{transform:scale(.92);filter:brightness(1.6)}
+ #b-fire{right:calc(22px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:104px;height:104px;background:#c9381ccc} #b-jump{right:calc(142px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:74px;height:74px;border-color:#7aa8ff;color:#9cc0ff} #b-dash{right:calc(34px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));width:74px;height:74px;border-color:#ff7a8a;color:#ff9aa8} #b-xform{right:calc(132px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));width:66px;height:66px;border-color:#5fe0b0;color:#7ff0c8} #b-missile{right:calc(216px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:16px} #b-pause{left:50%;top:calc(8px + env(safe-area-inset-top));margin-left:-24px;width:48px;height:48px;font-size:16px;opacity:.85}
+ #status{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));font-size:12px;color:#9aa4b8;letter-spacing:2px} #status i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#3ac05a}
+ #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#0b0d14;z-index:9;font-size:22px;text-align:center;padding:20px} #rotate b{font-size:60px;display:block;animation:spin 2s ease-in-out infinite} @keyframes spin{50%{transform:rotate(90deg)}}
+ @media (orientation:portrait){ body.playing #rotate{display:flex} }
+</style></head><body>
+<div id="join"><div class="p"><h1>STEEL SHIFT</h1><div class="tag">use this phone as your controller</div>
+ <input id="code" inputmode="numeric" maxlength="4" placeholder="····" autocomplete="off"><button class="go" id="go">CONNECT</button><div id="err"></div>
+ <div class="note">Type the 4-digit code on the game's title screen, or scan its QR.<br>Then turn your phone sideways.</div></div></div>
+<div id="pad">
+ <div id="stickZone"><div class="base" id="base"><div class="knob" id="knob"></div></div></div>
+ <div id="lookZone"><div class="tip">drag to look</div></div>
+ <div class="tb" id="b-fire" data-k="fire">R2</div><div class="tb" id="b-jump" data-k="jump">✕</div><div class="tb" id="b-dash" data-k="dash">○</div><div class="tb" id="b-xform" data-k="xform">△</div><div class="tb" id="b-missile" data-k="missile">R1</div><div class="tb" id="b-pause" data-k="pause">II</div>
+ <div id="status"><i></i>CONNECTED</div>
+</div>
+<div id="rotate"><b>📱</b>Turn your phone sideways</div>
+<script src="vendor/peerjs.min.js"></script><script src="netlink.js"></script>
+<script>
+const $=id=>document.getElementById(id); NetLink.setPrefix('pdw-webgames-shift-');
+let conn=null, wantConn=false, lastCode='', retryT=null;
+const S={mx:0,my:0,dx:0,dy:0,b:{fire:false,jump:false,dash:false,xform:false,missile:false,pause:false}};
+const q=new URLSearchParams(location.search); $('code').value=q.get('code')||localStorage.getItem('shiftpad-code')||'';
+function setStatus(ok,t){ $('status').innerHTML='<i style="background:'+(ok?'#3ac05a':'#e0a030')+'"></i>'+t; }
+function opened(c){ conn=c; setStatus(true,'CONNECTED'); $('join').style.display='none'; $('pad').style.display='block'; document.body.classList.add('playing'); keepAwake();
+  c.on('data',m=>{ if(m&&m.t==='vib'&&navigator.vibrate) navigator.vibrate(m.ms||80); });
+  c.on('close',()=>{ if(conn!==c) return; conn=null; if(wantConn){ setStatus(false,'RECONNECTING…'); retryT=setTimeout(retry,1500); } }); }
+function retry(){ clearTimeout(retryT); if(!wantConn||conn) return; setStatus(false,'RECONNECTING…'); NetLink.join(lastCode,{onOpen:opened,onError:()=>{ retryT=setTimeout(retry,2000); }}); }
+function connect(){ const code=$('code').value.replace(/\D/g,''); if(code.length!==4){ $('err').textContent='Type the 4-digit code'; return; } $('err').textContent='Connecting…'; $('go').disabled=true; lastCode=code; wantConn=true; localStorage.setItem('shiftpad-code',code);
+  NetLink.join(code,{onOpen:c=>{ opened(c); try{ document.documentElement.requestFullscreen?.()?.catch?.(()=>{}); screen.orientation?.lock?.('landscape')?.catch?.(()=>{}); }catch(e){} },onError:e=>{ $('err').textContent=e; $('go').disabled=false; wantConn=false; }}); }
+$('go').onclick=connect; $('code').addEventListener('keydown',e=>{ if(e.key==='Enter') connect(); }); if((q.get('code')||'').length===4) setTimeout(connect,300);
+let wake=null; async function keepAwake(){ try{ if(!wake&&navigator.wakeLock){ wake=await navigator.wakeLock.request('screen'); wake.addEventListener('release',()=>{ wake=null; }); } }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ if(conn) keepAwake(); else if(wantConn) retry(); } });
+// ---- touch: floating move stick (left), drag-to-look (right), buttons
+{ const sz=$('stickZone'), lz=$('lookZone'), base=$('base'), knob=$('knob'); let sid=null, ox=0, oy=0, lid=null, lx=0, ly=0; const R=60;
+  sz.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; if(sid!==null) return; sid=t.identifier; ox=t.clientX; oy=t.clientY; base.style.left=ox+'px'; base.style.top=oy+'px'; base.style.display='block'; knob.style.transform=''; },{passive:false});
+  sz.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid){ let dx=t.clientX-ox, dy=t.clientY-oy; const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } S.mx=dx/R; S.my=-dy/R; knob.style.transform='translate('+dx+'px,'+dy+'px)'; } },{passive:false});
+  const se=e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid){ sid=null; S.mx=S.my=0; base.style.display='none'; } };
+  sz.addEventListener('touchend',se,{passive:false}); sz.addEventListener('touchcancel',se,{passive:false});
+  lz.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; if(lid!==null) return; lid=t.identifier; lx=t.clientX; ly=t.clientY; },{passive:false});
+  lz.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===lid){ S.dx+=(t.clientX-lx)*1.7; S.dy+=(t.clientY-ly)*1.7; lx=t.clientX; ly=t.clientY; } },{passive:false});
+  const le=e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===lid) lid=null; }; lz.addEventListener('touchend',le,{passive:false}); lz.addEventListener('touchcancel',le,{passive:false});
+  document.querySelectorAll('.tb').forEach(b=>{ const k=b.dataset.k; const on=e=>{ e.preventDefault(); S.b[k]=true; b.classList.add('on'); }, off=e=>{ e.preventDefault(); S.b[k]=false; b.classList.remove('on'); }; b.addEventListener('touchstart',on,{passive:false}); b.addEventListener('touchend',off,{passive:false}); b.addEventListener('touchcancel',off,{passive:false}); }); }
+setInterval(()=>{ if(!conn) return; conn.send({t:'in',mx:S.mx,my:S.my,dx:S.dx,dy:S.dy,b:S.b}); S.dx=S.dy=0; },33);
+</script></body></html>
