@@ -158,7 +158,7 @@ const rumble=(ms,s)=>{ try{ Input.rumble(ms,s); }catch(e){} try{ padConn&&padCon
 
 // ===================================================================== input (pad, keys, touch, phone)
 const keys={}, taps={}; addEventListener('keydown',e=>{ if(e.repeat) return; keys[e.code]=true; taps[e.code]=true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); }); addEventListener('keyup',e=>{ keys[e.code]=false; });
-const T={on:false,pad:false,mx:0,my:0,drive:false,lob:false,smash:false,drop:false,top:false,pause:false};
+const T={on:false,pad:false,racket:false,swing:null,mx:0,my:0,drive:false,lob:false,smash:false,drop:false,top:false,pause:false};
 // on-screen buttons removed: play with a controller, keyboard or the phone pad
 { const base=$('tstick'), knob=$('tknob'); let sid=null; const R=56; const upd=t=>{ const r=base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=t.clientX-cx, dy=t.clientY-cy; const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } T.mx=dx/R; T.my=-dy/R; knob.style.transform='translate('+dx+'px,'+dy+'px)'; };
   base.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; sid=t.identifier; upd(t); },{passive:false}); base.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid) upd(t); },{passive:false});
@@ -167,7 +167,7 @@ const T={on:false,pad:false,mx:0,my:0,drive:false,lob:false,smash:false,drop:fal
 // phone as controller
 let padConn=null;
 { NetLink.setPrefix('pdw-webgames-pong-');
-  const onMsg=m=>{ if(!m||m.t!=='in') return; T.mx=+m.mx||0; T.my=+m.my||0; const b=m.b||{}; for(const k of ['drive','lob','smash','drop','top','pause']) T[k]=!!b[k]; };
+  const onMsg=m=>{ if(m&&m.t==='swing'){ T.racket=true; T.swing={kind:m.kind,aim:m.aim}; return; } if(!m||m.t!=='in') return; T.racket=!!m.racket; T.mx=+m.mx||0; T.my=+m.my||0; const b=m.b||{}; for(const k of ['drive','lob','smash','drop','top','pause']) T[k]=!!b[k]; };
   NetLink.host({ onCode:c=>{ $('padCode').textContent=c; const url=new URL('pongpad.html',location.href).href.split('?')[0]+'?code='+c+(NetLink.LOCAL?'&local':''); try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('padQr').src=q.createDataURL(5,1); }catch(e){} },
     onConn:c=>{ if(padConn&&padConn!==c) try{ padConn.close(); }catch(e){} padConn=c; T.pad=true; $('padSt').className='ok'; $('padSt').textContent='✓ phone connected'; c.on('data',onMsg); c.on('close',()=>{ if(padConn===c){ padConn=null; T.pad=false; T.mx=T.my=0; for(const k of ['drive','lob','smash','drop','top','pause']) T[k]=false; $('padSt').className=''; $('padSt').textContent='waiting for phone…'; } }); },
     onError:()=>{ $('padSt').textContent='phone link unavailable'; } }); }
@@ -176,7 +176,7 @@ function readInput(){ const gp=(()=>{ const ps=[...(navigator.getGamepads?naviga
   const dz=v=>Math.abs(v)<.2?0:v; const kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0), ky=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
   IN.mx=clamp(dz(n.lx||0)+kx+(n.dright?1:0)-(n.dleft?1:0)+T.mx,-1,1); IN.my=clamp(-dz(n.ly||0)+ky+(n.dup?1:0)-(n.ddown?1:0)+T.my,-1,1);
   const held={drive:!!(n.cross||n.r2||keys.Space||keys.KeyJ||T.drive),lob:!!(n.square||keys.KeyK||T.lob),smash:!!(n.circle||n.r1||keys.KeyL||T.smash),drop:!!(n.triangle||keys.KeyI||T.drop),top:!!(n.l1||n.l2||keys.KeyU||T.top),pause:!!(n.options||keys.Escape||keys.KeyP||T.pause),ok:!!(n.cross||keys.Enter||keys.Space||T.drive),up:!!(n.dup||keys.ArrowUp||keys.KeyW||T.my>.6||(n.ly||0)<-.6),down:!!(n.ddown||keys.ArrowDown||keys.KeyS||T.my<-.6||(n.ly||0)>.6)};
-  for(const k in held){ E[k]=held[k]&&!prev[k]; prev[k]=held[k]; } if(taps.Escape||taps.KeyP) E.pause=true; if(taps.Enter) E.ok=true; for(const k in taps) delete taps[k]; return !!gp; }
+  for(const k in held){ E[k]=held[k]&&!prev[k]; prev[k]=held[k]; } IN.swAim=undefined; if(T.swing){ E[T.swing.kind]=true; if(T.swing.aim!=null) IN.swAim=T.swing.aim; T.swing=null; } if(taps.Escape||taps.KeyP) E.pause=true; if(taps.Enter) E.ok=true; for(const k in taps) delete taps[k]; return !!gp; }
 
 // ===================================================================== game state + ball physics
 const S={state:'title',diff:0,sel:0,score:[0,0],server:0,phase:'serve',target:7,time:0,msgT:0,pointT:0,tip:0};
@@ -212,11 +212,12 @@ function predictX(){ const p=B.p.clone(), v=B.v.clone(); let bounced=B.lb===1, s
 // ===================================================================== update
 function updateGame(dt){ const D=DIFF[S.diff]; S.time+=dt; if(shotT>0){ shotT-=dt; if(shotT<=0) shotEl.style.display='none'; }
   // player movement
-  ME.x=clamp(ME.x+IN.mx*5.2*dt,-2.3,2.3); ME.z=clamp(ME.z-IN.my*3*dt,2.7,4.4);
+  if(T.racket&&T.pad){ let tx=0, tz=3.6; if(!B.hold&&B.lastHitter===1&&!B.over){ tx=B.p.x; if(B.v.z>.5) tx=B.p.x+0; if(B.v.z>.5) tx=B.p.x+B.v.x*Math.max(0,(ME.z-B.p.z)/B.v.z); tz=clamp(B.lb===0?B.p.z:3.6,2.9,4.2); } tx=clamp(tx,-2.3,2.3); ME.x+=clamp(tx-ME.x,-5.6*dt,5.6*dt); ME.z+=clamp(tz-ME.z,-3*dt,3*dt); }
+  else { ME.x=clamp(ME.x+IN.mx*5.2*dt,-2.3,2.3); ME.z=clamp(ME.z-IN.my*3*dt,2.7,4.4); }
   ME.swingT=Math.max(0,ME.swingT-dt); CPU.swingT=Math.max(0,CPU.swingT-dt);
   const want=E.drive?'drive':E.lob?'lob':E.smash?'smash':E.drop?'drop':E.top?'top':null;
   if(want&&S.phase!=='point'&&S.phase!=='done'){ ME.swingT=.28; ME.type=want;
-    const aim=Math.abs(IN.mx)>.25?IN.mx*W*.45:-CPU.x*.7+rnd(-.2,.2);
+    const aim=IN.swAim!==undefined?IN.swAim*W*.45:Math.abs(IN.mx)>.25?IN.mx*W*.45:-CPU.x*.7+rnd(-.2,.2);
     if(B.hold&&S.server===0&&S.phase==='serve'){ serveBall(0,aim); }
     else if(!B.hold&&B.lastHitter===1&&B.lb===0&&!B.over){ const hx=ME.x+.4, d=Math.hypot(B.p.x-hx,B.p.z-ME.z); if(d<1.9&&B.p.y>.45&&B.p.y<2.8&&B.v.z>0||d<1.1&&B.p.y>.45&&B.p.y<2.8) hit(0,want,aim); } }
   // cpu
@@ -237,7 +238,7 @@ function pose(who,o,dt){ const sw=o.swingT>0?1-o.swingT/.28:0, s=Math.sin(sw*Mat
 const camL=V3();
 function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,3.0,pz+2.6),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.25+B.p.x*.12,1.1,-.7),1-Math.exp(-5*dt)); shake*=Math.exp(-9*dt); const sx=(Math.random()-.5)*shake, sy=(Math.random()-.5)*shake; camera.position.x+=sx; camera.position.y+=sy; camera.lookAt(camL); camera.position.x-=sx; camera.position.y-=sy;
   fovKick*=Math.exp(-6*dt); const f=58+fovKick; if(Math.abs(camera.fov-f)>.01){ camera.fov=f; camera.updateProjectionMatrix(); } }
-function hudUpdate(){ $('serveTip').style.display=(S.phase==='serve'&&S.server===0&&B.hold&&S.state==='play')?'block':'none'; $('serveTip').textContent=T.on||T.pad?'TAP ✕ TO SERVE':'PRESS ✕ TO SERVE'; }
+function hudUpdate(){ $('serveTip').style.display=(S.phase==='serve'&&S.server===0&&B.hold&&S.state==='play')?'block':'none'; $('serveTip').textContent=T.racket?'SWING TO SERVE':T.on||T.pad?'TAP ✕ TO SERVE':'PRESS ✕ TO SERVE'; }
 function setHints(){ if(T.on) $('sub').style.display='none'; const g=(c,t,l)=>`<span><span class="g" style="color:${c}">${l}</span>${t}</span>`; $('sub').innerHTML=g('#9cc0ff','Drive','✕')+g('#ff9aff','Lob','□')+g('#ff9aa8','Smash','○')+g('#7affc0','Drop','△')+g('#ffd27a','Spin','L1')+'<span>Stick: move &amp; aim</span>'; }
 
 // ===================================================================== flow

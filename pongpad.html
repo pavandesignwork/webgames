@@ -19,15 +19,23 @@
  #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#0b0d14;z-index:9;font-size:22px;text-align:center;padding:20px} #rotate b{font-size:60px;display:block;animation:spin 2s ease-in-out infinite} @keyframes spin{50%{transform:rotate(90deg)}}
  @media (orientation:portrait){ body.playing #rotate{display:flex} }
  #b-drive{right:calc(40px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));width:120px;height:120px;background:#c9381ccc;border-color:#7aa8ff} #b-smash{right:calc(190px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:#ff7a8a;color:#ff9aa8} #b-drop{right:calc(190px + env(safe-area-inset-right));bottom:calc(185px + env(safe-area-inset-bottom));width:76px;height:76px;border-color:#7affc0;color:#9affd0} #b-top{right:calc(290px + env(safe-area-inset-right));bottom:calc(120px + env(safe-area-inset-bottom));width:76px;height:76px;border-color:#ffd27a;color:#ffe08a;font-size:32px} #b-lob{right:calc(60px + env(safe-area-inset-right));bottom:calc(185px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:#ff9aff;color:#ffb0ff}
+#rk-toggle{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(32px + env(safe-area-inset-top));z-index:8;font:800 13px Arial;letter-spacing:1px;color:#fff;background:#2a5fd0;border:2px solid #fff8;border-radius:20px;padding:8px 14px;touch-action:manipulation}
+ #racket{position:absolute;inset:0;display:none;z-index:5;background:radial-gradient(ellipse at 50% 40%,#1c2c52,#0b0d14 75%);text-align:center;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+ body.racket #racket{display:flex} body.racket #rotate{display:none!important} body.racket #stickZone,body.racket .tb:not(#b-drive):not(#b-pause){display:none!important}
+ body.racket #b-drive{width:70px;height:70px;right:16px;bottom:16px;font-size:20px;z-index:7} body.racket #b-pause{z-index:7}
+ #racket .big{font-size:84px;line-height:1;transition:transform .08s} #racket .big.sw{transform:rotate(-40deg) scale(1.25)} #racket h2{margin:6px 0 4px;font:900 26px 'Arial Black',Arial;color:#ffd23a;letter-spacing:2px} #racket p{margin:2px 0;color:#9aa4b8;font-size:14px;max-width:420px} #rkShot{min-height:34px;margin-top:10px;font:900 26px 'Arial Black',Arial;color:#7affc0;letter-spacing:2px} #rkErr{color:#ff8a7a;font-size:13px;margin-top:6px}
 </style></head><body>
 <div id="join"><div class="p"><h1>PING PONG</h1><div class="tag">use this phone as your controller</div>
  <input id="code" inputmode="numeric" maxlength="4" placeholder="····" autocomplete="off"><button class="go" id="go">CONNECT</button><div id="err"></div>
  <div class="note">Type the 4-digit code on the game's title screen, or scan its QR.<br>Then turn your phone sideways.</div></div></div>
 <div id="pad">
  <div id="stickZone"><div class="base" id="base"><div class="knob" id="knob"></div></div></div>
+ <div id="racket"><div class="big" id="rkIcon">🏓</div><h2>SWING YOUR PHONE</h2><p>Hold it like a racket bat, screen facing sideways. Your player moves by itself — you time the swing!</p><p><b>Normal swing</b> = drive · <b>Hard swing</b> = smash · <b>Soft tap</b> = drop shot<br><b>Flick the wrist</b> = topspin · <b>Swing with screen up</b> = lob<br>Tilt the bat left / right to aim.</p><div id="rkShot"></div><div id="rkErr"></div></div>
  
  <div class="tb" id="b-drive" data-k="drive">✕</div><div class="tb" id="b-smash" data-k="smash">○</div><div class="tb" id="b-lob" data-k="lob">□</div><div class="tb" id="b-drop" data-k="drop">△</div><div class="tb" id="b-top" data-k="top">↗</div><div class="tb" id="b-pause" data-k="pause">II</div>
  <div id="status"><i></i>CONNECTED</div>
+ <button id="rk-toggle">🏓 RACKET MODE</button>
+ 
 </div>
 <div id="rotate"><b>📱</b>Turn your phone sideways</div>
 <script src="vendor/peerjs.min.js"></script><script src="netlink.js"></script>
@@ -53,5 +61,26 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
   const se=e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid){ sid=null; S.mx=S.my=0; base.style.display='none'; } };
   sz.addEventListener('touchend',se,{passive:false}); sz.addEventListener('touchcancel',se,{passive:false});
   document.querySelectorAll('.tb').forEach(b=>{ const k=b.dataset.k; const on=e=>{ e.preventDefault(); S.b[k]=true; b.classList.add('on'); }, off=e=>{ e.preventDefault(); S.b[k]=false; b.classList.remove('on'); }; b.addEventListener('touchstart',on,{passive:false}); b.addEventListener('touchend',off,{passive:false}); b.addEventListener('touchcancel',off,{passive:false}); }); }
-setInterval(()=>{ if(!conn) return; conn.send({t:'in',mx:S.mx,my:S.my,dx:S.dx,dy:S.dy,b:S.b}); S.dx=S.dy=0; },33);
+setInterval(()=>{ if(!conn) return; conn.send({t:'in',mx:S.mx,my:S.my,dx:S.dx,dy:S.dy,b:S.b,racket:rk.on}); S.dx=S.dy=0; },33);
+
+// ---- racket mode: swing the phone like a table-tennis bat
+const rk={on:false,gx:0,gy:0,gz:0,swinging:false,t0:0,peak:0,rot:0,last:0,aim:0,lastT:0};
+const SHOTN={drive:'DRIVE',smash:'SMASH!',drop:'DROP SHOT',top:'TOPSPIN',lob:'LOB'};
+function rkFinish(){ rk.swinging=false; rk.last=performance.now(); const faceUp=rk.gz>5;
+  let kind='drive'; if(faceUp) kind='lob'; else if(rk.peak>26) kind='smash'; else if(rk.peak<13) kind='drop'; else if(rk.rot>450&&rk.peak<24) kind='top';
+  const aim=Math.abs(rk.aim)>1.6?Math.max(-1,Math.min(1,rk.aim/5)):null;
+  if(conn) conn.send({t:'swing',kind,aim,peak:Math.round(rk.peak)});
+  $('rkShot').textContent=SHOTN[kind]; clearTimeout(rk.ft); rk.ft=setTimeout(()=>{ $('rkShot').textContent=''; },900);
+  const ic=$('rkIcon'); ic.classList.add('sw'); setTimeout(()=>ic.classList.remove('sw'),160); try{ navigator.vibrate&&navigator.vibrate(25); }catch(e){} }
+function onMotion(e){ if(!rk.on) return; const now=performance.now(); const ag=e.accelerationIncludingGravity||{}, a=e.acceleration, rr=e.rotationRate||{};
+  const gx=+ag.x||0, gy=+ag.y||0, gz=+ag.z||0; rk.gx+=(gx-rk.gx)*.15; rk.gy+=(gy-rk.gy)*.15; rk.gz+=(gz-rk.gz)*.15;
+  let lx,ly,lz; if(a&&a.x!=null){ lx=a.x; ly=a.y; lz=a.z; } else { lx=gx-rk.gx; ly=gy-rk.gy; lz=gz-rk.gz; }
+  const mag=Math.hypot(lx,ly,lz), rot=Math.hypot(+rr.alpha||0,+rr.beta||0,+rr.gamma||0);
+  if(!rk.swinging){ if(mag>9&&now-rk.last>450){ rk.swinging=true; rk.t0=now; rk.peak=mag; rk.rot=rot; rk.aim=rk.gx; } }
+  else { rk.peak=Math.max(rk.peak,mag); rk.rot=Math.max(rk.rot,rot); if(now-rk.t0>90) rkFinish(); } }
+async function rkEnable(){ $('rkErr').textContent=''; try{ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){ const r=await DeviceMotionEvent.requestPermission(); if(r!=='granted'){ $('rkErr').textContent='Motion permission was denied — on iPhone allow it in Settings › Safari › Motion & Orientation, then reload.'; if(/iP(hone|ad|od)/.test(navigator.userAgent)) return; } } }catch(err){ $('rkErr').textContent='Could not enable motion sensors.'; return; }
+  rk.on=true; document.body.classList.add('racket'); $('rk-toggle').textContent='🎮 BUTTONS'; window.addEventListener('devicemotion',onMotion); setTimeout(()=>{ if(rk.on&&!rk.seen) $('rkErr').textContent='No motion data yet — wave the phone. (Needs HTTPS and a phone with motion sensors.)'; },2500); }
+function rkDisable(){ rk.on=false; document.body.classList.remove('racket'); $('rk-toggle').textContent='🏓 RACKET MODE'; window.removeEventListener('devicemotion',onMotion); }
+window.addEventListener('devicemotion',()=>{ rk.seen=true; },{once:false});
+$('rk-toggle').addEventListener('click',()=>{ rk.on?rkDisable():rkEnable(); });
 </script></body></html>
