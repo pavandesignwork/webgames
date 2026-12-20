@@ -239,7 +239,7 @@ function menuSel(){ menuItems().forEach((b,i)=>b.classList.toggle('sel',i===S.se
 function menuAct(b){ if(!b) return; if(b.dataset.d!==undefined) startMatch(+b.dataset.d); else { const a=b.dataset.a; if(a==='resume') setState('play'); else if(a==='quit') location.href='index.html'; else if(a==='again') startMatch(S.diff); else if(a==='menu') setState('title'); } }
 document.querySelectorAll('.mb').forEach(b=>b.addEventListener('click',()=>menuAct(b)));
 let last=performance.now();
-function frame(now){ requestAnimationFrame(frame); const dt=Math.min(.033,(now-last)/1000); last=now; readInput();
+function frame(now){ requestAnimationFrame(frame); if(window.__art){ renderer.render(scene,camera); return; } const dt=Math.min(.033,(now-last)/1000); last=now; readInput();
   if(S.state==='play'){ if(E.pause){ setState('pause'); } else { updateGame(dt); hudUpdate(); } }
   else { const it=menuItems(); if(E.up){ S.sel=(S.sel+it.length-1)%it.length; menuSel(); } if(E.down){ S.sel=(S.sel+1)%it.length; menuSel(); } if(E.ok) menuAct(it[S.sel]); if(S.state==='pause'&&E.pause) setState('play'); }
   if(S.state==='title'||S.state==='over'){ CPU.x=Math.sin(now/1200)*1.2; ME.x=Math.sin(now/1500+1)*1; B.p.set(ME.x,1.4+Math.sin(now/300)*.1,2.4); B.hold=true; }
@@ -250,5 +250,5 @@ function frame(now){ requestAnimationFrame(frame); const dt=Math.min(.033,(now-l
   TR.forEach((m,i)=>{ const p=trailPts[(i+1)*2-1]; if(p&&B.v.length()>3){ m.visible=true; m.position.copy(p); m.scale.setScalar(1-i*.07); m.material.opacity=.35*(1-i/TR.length); } else m.visible=false; });
   crowdUpdate(dt,now); cameraUpdate(dt); renderer.render(scene,camera); }
 camera.position.set(0,3.0,6.1); camL.set(0,1,-.9); camera.lookAt(camL); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
-window.__g={S,B,ME,CPU,IN,T,startMatch,setState,hit,serveBall,get cpuDiff(){ return DIFF; }};
+window.__g={me,cpu,camera,camL,S,B,ME,CPU,IN,T,startMatch,setState,hit,serveBall,get cpuDiff(){ return DIFF; }};
 </script></body></html>
