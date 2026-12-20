@@ -226,20 +226,32 @@ const foamPlane=new THREE.Mesh(new THREE.BoxGeometry(60,60,24),foamMat); foamPla
 scene.add(foam);
 
 // ---------- characters ----------
+const PALS=[{m:0xd91a1f,a:0x2a45b5},{m:0x2f6fe0,a:0xd91a1f},{m:0xf2b705,a:0x3a4260},{m:0x2fb84a,a:0x1f5fa8}];
 function makeChar(i){
-  const col=COLORS[i%4], g=new THREE.Group(), body=new THREE.Group(); g.add(body);
-  const bodyM=new THREE.Mesh(new THREE.CapsuleGeometry(.4,.45,6,14),std(col,{roughness:.45})); bodyM.position.y=.2; body.add(bodyM);
-  const belly=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),std(0xffffff,{roughness:.5})); belly.position.set(0,.05,.26); belly.scale.set(1,1.1,.5); body.add(belly);
-  for(const s of [-1,1]){ const eye=new THREE.Mesh(new THREE.SphereGeometry(.15,12,10),std(0xffffff,{roughness:.2})); eye.position.set(s*.17,.5,.33); eye.scale.z=.7; const pu=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),std(0x111111)); pu.position.set(s*.17,.5,.45); body.add(eye,pu); }
-  const mouth=new THREE.Mesh(new THREE.TorusGeometry(.1,.025,6,12,Math.PI),std(0x331111)); mouth.position.set(0,.3,.39); mouth.rotation.z=Math.PI; body.add(mouth);
-  const feet=[]; for(const s of [-1,1]){ const f=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),std(0xffffff)); f.scale.set(1,.6,1.3); f.position.set(s*.2,-.52,.05); body.add(f); feet.push(f); }
-  const arms=[]; for(const s of [-1,1]){ const a=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),std(col)); a.position.set(s*.46,.1,.05); body.add(a); arms.push(a); }
-  const hat=HATS[i%4];
-  if(hat==='cap'){ const c=new THREE.Mesh(new THREE.SphereGeometry(.42,14,10,0,Math.PI*2,0,Math.PI/2),std(0xffffff)); c.position.y=.62; const br=new THREE.Mesh(new THREE.BoxGeometry(.4,.05,.3),std(0xffffff)); br.position.set(0,.64,.45); body.add(c,br); }
-  if(hat==='cone'){ const c=new THREE.Mesh(new THREE.ConeGeometry(.28,.6,12),std(0xff4fd0)); c.position.y=.95; const p=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),std(0xffffff)); p.position.y=1.27; body.add(c,p); }
-  if(hat==='flower'){ for(let k=0;k<6;k++){ const pt=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),std(0xff7ad9)); pt.position.set(Math.cos(k*1.047)*.2,.9,Math.sin(k*1.047)*.2); body.add(pt); } const c=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),std(0xffee33)); c.position.y=.9; body.add(c); }
-  if(hat==='antenna'){ const s=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.4,6),std(0x444444)); s.position.y=.85; const b=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),std(0xff3333,{emissive:0xff0000,emissiveIntensity:.5})); b.position.y=1.08; body.add(s,b); }
-  shadowAll(g); g.userData={body,feet,arms};
+  const pal=PALS[i%4], g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const WHITE=0xeceff4, SILVER=0xc4c9d2, GREY=0x8d9099, TEAL=0x3a8f98, DARK=0x2a2e38, YEL=0xe8cf1a;
+  const box=(w,h,d,c,x,y,z,par=body,o)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),std(c,o||{roughness:.5})); m.position.set(x,y,z); par.add(m); return m; };
+  // chest, windows, grille
+  box(.72,.44,.5,pal.m,0,.5,0); box(.74,.07,.52,GREY,0,.315,0);
+  for(const sx of [-1,1]) box(.27,.2,.04,TEAL,sx*.17,.6,.26,body,{roughness:.15,metalness:.25});
+  box(.2,.15,.04,0xd5d8de,0,.43,.26); for(let k=0;k<3;k++) box(.18,.012,.045,DARK,0,.38+k*.04,.262);
+  for(const sx of [-1,1]) for(let k=0;k<2;k++){ const l=box(.03,.03,.03,0xff9a2e,sx*.3+k*sx*.0,.74,.1+k*.0,body,{emissive:0xff6600,emissiveIntensity:.4}); l.position.x=sx*(.2+k*.1); }
+  // waist with yellow plates, hips
+  box(.66,.18,.44,WHITE,0,.19,0); box(.24,.07,.03,YEL,0,.2,.23); for(const sx of [-1,1]) box(.12,.05,.03,YEL,sx*.22,.2,.22);
+  box(.14,.07,.3,pal.a,0,.07,.04);
+  for(const sx of [-1,1]) box(.2,.26,.26,WHITE,sx*.17,-.02,0);
+  // head
+  box(.3,.24,.28,pal.a,0,.84,0); box(.21,.16,.05,SILVER,0,.79,.15); box(.14,.05,.03,GREY,0,.74,.18);
+  for(const sx of [-1,1]){ box(.075,.035,.02,0x7fe8ff,sx*.06,.86,.17,body,{emissive:0x35d0ff,emissiveIntensity:.9}); box(.06,.14,.1,pal.a,sx*.18,.84,0); box(.035,.22,.05,pal.a,sx*.15,1.04,-.02); }
+  // exhaust stacks behind the shoulders
+  for(const sx of [-1,1]){ const p=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.5,8),std(SILVER,{metalness:.5,roughness:.3})); p.position.set(sx*.52,.8,-.12); body.add(p); }
+  // arms (pivot at the animation height; geometry hangs down from the shoulder)
+  const arms=[]; for(const sx of [-1,1]){ const a=new THREE.Group(); a.position.set(sx*.46,.1,.05);
+    box(.22,.2,.26,pal.m,0,.52,0,a); box(.2,.18,.22,pal.m,0,.34,0,a); box(.22,.3,.24,pal.m,0,.13,0,a); box(.15,.16,.16,pal.a,0,-.07,.02,a); body.add(a); arms.push(a); }
+  // legs: blue shins + boots swing as "feet"
+  const feet=[]; for(const sx of [-1,1]){ const f=new THREE.Group(); f.position.set(sx*.2,-.52,.05);
+    box(.24,.4,.28,pal.a,0,.16,0,f); box(.28,.16,.38,pal.a,0,-.12,.04,f); box(.3,.04,.4,GREY,0,-.18,.05,f); body.add(f); feet.push(f); }
+  g.scale.setScalar(.8); shadowAll(g); g.userData={body,feet,arms};
   return g;
 }
 function nameSprite(text,color){
@@ -268,7 +280,7 @@ function addPlayer(src,opts={}){
   const P={src,slot,name:(opts.name||NAMES[slot]).slice(0,12),conn:opts.conn||null,padIndex:opts.padIndex,keys:opts.keys,bot:!!opts.bot,
     x:-1+slot*1.2,y:1.2,vx:0,vy:0,ground:null,face:0,lookDir:0,coyote:0,buf:0,gas:CFG.tootGas,anchor:false,jumpHeld:false,prevJ:false,
     input:{x:0,j:0,h:0},prevIn:{},squash:0,runPh:0,mesh:makeChar(slot),tag:null,out:0,invuln:0,stand:null};
-  P.tag=nameSprite(P.name,COLORS_CSS[slot]); P.mesh.add(P.tag); P.tag.position.set(0,1.55,0);
+  P.tag=nameSprite(P.name,COLORS_CSS[slot]); P.mesh.add(P.tag); P.tag.position.set(0,1.5,0);
   scene.add(P.mesh); players.push(P); players.sort((a,b)=>a.slot-b.slot); lobbyUI(); sendStat(P); if(P.conn) P.conn.send({t:'welcome',slot:P.slot,color:COLORS_CSS[slot],name:P.name});
   Sfx.select(); return P;
 }
