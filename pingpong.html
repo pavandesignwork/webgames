@@ -54,7 +54,7 @@ const QS=new URLSearchParams(location.search); Input.autoBack=false;
 // ===================================================================== renderer, toon look
 const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(1.5,devicePixelRatio)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.toneMapping=THREE.NoToneMapping; renderer.domElement.style.filter='saturate(1.2) contrast(1.04)'; document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xf0ead8); scene.fog=new THREE.Fog(0xf0ead8,26,60);
-const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,100);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,100);
 addEventListener('resize',()=>{ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); });
 const TOON=(()=>{ const t=new THREE.DataTexture(new Uint8Array([105,180,255]),3,1,THREE.RedFormat); t.minFilter=t.magFilter=THREE.NearestFilter; t.needsUpdate=true; return t; })();
 const mats={}; const tm=(c,o={})=>{ const k=c+JSON.stringify(o); return mats[k]||(mats[k]=new THREE.MeshToonMaterial({color:c,gradientMap:TOON,...o})); };
@@ -198,7 +198,7 @@ function startMatch(d){ S.diff=d; S.score=[0,0]; S.firstServer=0; S.server=0; S.
 function pose(who,o,dt){ const sw=o.swingT>0?1-o.swingT/.28:0, s=Math.sin(sw*Math.PI); const g=who.g, P=who.P; const dir=who===me?1:-1;
   g.position.set(o.x,0,o.z); P.hand.rotation.y=o.swingT>0?(-.9+sw*2.0)*1:0.7; P.hand.rotation.x=0; P.hand.position.set(.62+(o.swingT>0?-s*.25:0),.95+(o.swingT>0?s*.1:0),-.05-(o.swingT>0?s*.35:0)); P.pad.rotation.x=o.swingT>0?-s*.5:-.2; g.children[0].position.y=.82+Math.sin(S.time*5+dir)*.012; }
 const camL=V3();
-function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,2.9,pz+3.7),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.3+B.p.x*.15,.85,-1.0),1-Math.exp(-5*dt)); camera.lookAt(camL); }
+function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,3.0,pz+2.6),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.25+B.p.x*.12,.6,-.7),1-Math.exp(-5*dt)); camera.lookAt(camL); }
 function hudUpdate(){ $('serveTip').style.display=(S.phase==='serve'&&S.server===0&&B.hold&&S.state==='play')?'block':'none'; $('serveTip').textContent=T.on||T.pad?'TAP ✕ TO SERVE':'PRESS ✕ TO SERVE'; }
 function setHints(){ const g=(c,t,l)=>`<span><span class="g" style="color:${c}">${l}</span>${t}</span>`; $('sub').innerHTML=g('#9cc0ff','Drive','✕')+g('#ff9aff','Lob','□')+g('#ff9aa8','Smash','○')+'<span>Stick: move &amp; aim</span>'; }
 
@@ -217,6 +217,6 @@ function frame(now){ requestAnimationFrame(frame); const dt=Math.min(.033,(now-l
   ball.position.copy(B.p); shadow.position.set(B.p.x,(Math.abs(B.p.x)<=W/2&&Math.abs(B.p.z)<=L/2)?TH+.012:.012,B.p.z); shadow.scale.setScalar(clamp(1.2-(B.p.y-TH)*.18,.4,1.2));
   for(const s of SP){ if(s.life>0){ s.life-=dt; s.v.y-=9*dt; s.m.position.addScaledVector(s.v,dt); if(s.life<=0) s.m.visible=false; } }
   cameraUpdate(dt); renderer.render(scene,camera); }
-camera.position.set(0,2.9,7.1); camL.set(0,1,-.9); camera.lookAt(camL); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
+camera.position.set(0,3.0,6.1); camL.set(0,1,-.9); camera.lookAt(camL); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
 window.__g={S,B,ME,CPU,IN,T,startMatch,setState,hit,serveBall,get cpuDiff(){ return DIFF; }};
 </script></body></html>
