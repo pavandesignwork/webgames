@@ -291,6 +291,6 @@ function frame(now){ requestAnimationFrame(frame); if(window.__art){ renderer.re
     renderer.setScissorTest(true); const asp=(w/2)/h; if(Math.abs(camera.aspect-asp)>.001){ camera.aspect=asp; camera.updateProjectionMatrix(); } if(Math.abs(camera2.aspect-asp)>.001||camera2.fov!==camera.fov){ camera2.aspect=asp; camera2.fov=camera.fov; camera2.updateProjectionMatrix(); }
     renderer.setViewport(0,0,w/2,h); renderer.setScissor(0,0,w/2,h); renderer.render(scene,camera); renderer.setViewport(w/2,0,w/2,h); renderer.setScissor(w/2,0,w/2,h); renderer.render(scene,camera2); renderer.setScissorTest(false); renderer.setViewport(0,0,w,h); }
   else { const asp=innerWidth/innerHeight; if(Math.abs(camera.aspect-asp)>.001){ camera.aspect=asp; camera.updateProjectionMatrix(); } renderer.render(scene,camera); } }
-camera.position.set(0,3.6,6.6); camL.set(0,1,-.9); camera.lookAt(camL); try{ S.splitPref=localStorage.getItem('pp-split')==='1'; }catch(e){} splitLabel(); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
+camera.position.set(0,3.6,6.6); camL.set(0,1,-.9); camera.lookAt(camL); try{ S.splitPref=localStorage.getItem('pp-split')==='1'; }catch(e){} if(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820){ S.splitPref=false; $('mbsplit').remove(); } else splitLabel(); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
 window.__g={me,cpu,camera,camL,S,B,ME,CPU,IN,T,startMatch,setState,hit,serveBall,get cpuDiff(){ return DIFF; }};
 </script></body></html>
