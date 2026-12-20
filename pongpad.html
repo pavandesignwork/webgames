@@ -18,7 +18,7 @@
  #status{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));font-size:12px;color:#9aa4b8;letter-spacing:2px} #status i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#3ac05a}
  #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:#0b0d14;z-index:9;font-size:22px;text-align:center;padding:20px} #rotate b{font-size:60px;display:block;animation:spin 2s ease-in-out infinite} @keyframes spin{50%{transform:rotate(90deg)}}
  @media (orientation:portrait){ body.playing #rotate{display:flex} }
- #b-drive{right:calc(40px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));width:120px;height:120px;background:#c9381ccc;border-color:#7aa8ff} #b-smash{right:calc(190px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:#ff7a8a;color:#ff9aa8} #b-lob{right:calc(60px + env(safe-area-inset-right));bottom:calc(185px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:#ff9aff;color:#ffb0ff}
+ #b-drive{right:calc(40px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));width:120px;height:120px;background:#c9381ccc;border-color:#7aa8ff} #b-smash{right:calc(190px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:#ff7a8a;color:#ff9aa8} #b-drop{right:calc(190px + env(safe-area-inset-right));bottom:calc(185px + env(safe-area-inset-bottom));width:76px;height:76px;border-color:#7affc0;color:#9affd0} #b-top{right:calc(290px + env(safe-area-inset-right));bottom:calc(120px + env(safe-area-inset-bottom));width:76px;height:76px;border-color:#ffd27a;color:#ffe08a;font-size:32px} #b-lob{right:calc(60px + env(safe-area-inset-right));bottom:calc(185px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:#ff9aff;color:#ffb0ff}
 </style></head><body>
 <div id="join"><div class="p"><h1>PING PONG</h1><div class="tag">use this phone as your controller</div>
  <input id="code" inputmode="numeric" maxlength="4" placeholder="····" autocomplete="off"><button class="go" id="go">CONNECT</button><div id="err"></div>
@@ -26,7 +26,7 @@
 <div id="pad">
  <div id="stickZone"><div class="base" id="base"><div class="knob" id="knob"></div></div></div>
  
- <div class="tb" id="b-drive" data-k="drive">✕</div><div class="tb" id="b-smash" data-k="smash">○</div><div class="tb" id="b-lob" data-k="lob">□</div><div class="tb" id="b-pause" data-k="pause">II</div>
+ <div class="tb" id="b-drive" data-k="drive">✕</div><div class="tb" id="b-smash" data-k="smash">○</div><div class="tb" id="b-lob" data-k="lob">□</div><div class="tb" id="b-drop" data-k="drop">△</div><div class="tb" id="b-top" data-k="top">↗</div><div class="tb" id="b-pause" data-k="pause">II</div>
  <div id="status"><i></i>CONNECTED</div>
 </div>
 <div id="rotate"><b>📱</b>Turn your phone sideways</div>
@@ -34,7 +34,7 @@
 <script>
 const $=id=>document.getElementById(id); NetLink.setPrefix('pdw-webgames-pong-');
 let conn=null, wantConn=false, lastCode='', retryT=null;
-const S={mx:0,my:0,dx:0,dy:0,b:{drive:false,lob:false,smash:false,pause:false}};
+const S={mx:0,my:0,dx:0,dy:0,b:{drive:false,lob:false,smash:false,drop:false,top:false,pause:false}};
 const q=new URLSearchParams(location.search); $('code').value=q.get('code')||localStorage.getItem('pongpad-code')||'';
 function setStatus(ok,t){ $('status').innerHTML='<i style="background:'+(ok?'#3ac05a':'#e0a030')+'"></i>'+t; }
 function opened(c){ conn=c; setStatus(true,'CONNECTED'); $('join').style.display='none'; $('pad').style.display='block'; document.body.classList.add('playing'); keepAwake();

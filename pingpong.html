@@ -24,7 +24,7 @@
  #touch{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;touch-action:none}
  #tstick{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:34px;width:130px;height:130px;border-radius:50%;background:#ffffff22;border:3px solid #ffffff66;pointer-events:auto;touch-action:none} #tknob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#ffffffaa}
  .tb{position:absolute;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 24px/1 'Arial Black',Arial;background:#10182acc;border:3px solid #ffffffaa;pointer-events:auto;touch-action:none;box-shadow:0 2px 10px #0008} .tb.on{transform:scale(.92);filter:brightness(1.5)}
- #tb-drive{right:28px;bottom:40px;width:100px;height:100px;background:#c9381ccc} #tb-smash{right:150px;bottom:50px;width:76px;height:76px;border-color:#ff7a8a} #tb-lob{right:38px;bottom:160px;width:76px;height:76px;border-color:#ff9aff} #tb-pause{left:14px;top:10px;width:44px;height:44px;font-size:16px;opacity:.8}
+ #tb-drive{right:28px;bottom:40px;width:100px;height:100px;background:#c9381ccc} #tb-smash{right:150px;bottom:50px;width:76px;height:76px;border-color:#ff7a8a} #tb-lob{right:38px;bottom:160px;width:76px;height:76px;border-color:#ff9aff} #tb-drop{right:150px;bottom:142px;width:66px;height:66px;border-color:#7affc0;color:#9affd0} #tb-top{right:240px;bottom:118px;width:66px;height:66px;border-color:#ffd27a;color:#ffe08a;font-size:30px} #tb-pause{left:14px;top:10px;width:44px;height:44px;font-size:16px;opacity:.8}
 </style></head><body>
 <div id="hud">
   <div id="score"><div id="sP"><small>YOU</small><span id="vP">0</span></div><div id="sTo">FIRST TO <b id="vT" style="margin-left:4px">7</b></div><div id="sC"><small>CPU</small><span id="vC">0</span></div></div>
@@ -42,7 +42,7 @@
 <div id="pause" class="scr"><div class="box"><div class="logo" style="font-size:40px">PAUSED</div><button class="mb sel" data-a="resume">RESUME</button><button class="mb" data-a="quit">QUIT</button></div></div>
 <div id="over" class="scr"><div class="box"><div class="logo" id="oT" style="font-size:46px">YOU WIN!</div><div class="tag" id="oS"></div><button class="mb sel" data-a="again">PLAY AGAIN</button><button class="mb" data-a="menu">CHANGE LEVEL</button></div></div>
 <div id="padcard"><div>📱 USE YOUR PHONE AS CONTROLLER</div><img id="padQr" alt=""><div>scan with your phone camera<br>(code:)</div><b id="padCode">····</b><div id="padSt">waiting for phone…</div></div>
-<div id="touch"><div id="tstick"><div id="tknob"></div></div><div class="tb" id="tb-drive" data-k="drive">✕</div><div class="tb" id="tb-smash" data-k="smash">○</div><div class="tb" id="tb-lob" data-k="lob">□</div><div class="tb" id="tb-pause" data-k="pause">II</div></div>
+<div id="touch"><div id="tstick"><div id="tknob"></div></div><div class="tb" id="tb-drive" data-k="drive">✕</div><div class="tb" id="tb-smash" data-k="smash">○</div><div class="tb" id="tb-lob" data-k="lob">□</div><div class="tb" id="tb-drop" data-k="drop">△</div><div class="tb" id="tb-top" data-k="top">↗</div><div class="tb" id="tb-pause" data-k="pause">II</div></div>
 <script src="input.js"></script>
 <script src="vendor/peerjs.min.js"></script><script src="netlink.js"></script><script src="vendor/qrcode.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -136,6 +136,9 @@ const TR=Array.from({length:10},(_,i)=>{ const m=new THREE.Mesh(new THREE.Sphere
 const trailPts=[]; let shake=0, fovKick=0;
 const rallyEl=document.createElement('div'); rallyEl.style.cssText='position:fixed;left:50%;top:84px;transform:translateX(-50%);font:900 18px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #0006;background:#0006;border-radius:20px;padding:3px 14px;display:none;z-index:6;pointer-events:none'; document.body.appendChild(rallyEl);
 function rallyShow(){ if(S.rally>=3&&S.state==='play'){ rallyEl.style.display='block'; rallyEl.textContent='RALLY x'+S.rally; } else rallyEl.style.display='none'; }
+const SHOTN={smash:['SMASH!','#ff8a3a'],lob:['LOB','#9ad0ff'],drop:['DROP SHOT!','#7affc0'],top:['TOPSPIN!','#ffd23a']};
+const shotEl=document.createElement('div'); shotEl.style.cssText='position:fixed;left:50%;top:128px;transform:translateX(-50%);font:900 22px system-ui,sans-serif;text-shadow:0 2px 0 #0008;display:none;z-index:6;pointer-events:none'; document.body.appendChild(shotEl); let shotT=0;
+function shotPop(type,who){ const n=SHOTN[type]; if(!n) return; shotEl.textContent=(who===1?'CPU ':'')+n[0]; shotEl.style.color=n[1]; shotEl.style.display='block'; shotT=.9; }
 // sparks
 const SP=Array.from({length:30},()=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),new THREE.MeshBasicMaterial({color:0xffe070})); m.visible=false; scene.add(m); return {m,v:V3(),life:0}; });
 function spark(p,n=10,col=0xffe070){ for(let i=0;i<n;i++){ const s=SP.find(s=>s.life<=0); if(!s) return; s.life=.4+Math.random()*.2; s.m.position.copy(p); s.v.set(rnd(-2,2),rnd(.5,3),rnd(-2,2)); s.m.material.color.setHex(col); s.m.visible=true; } }
@@ -149,7 +152,7 @@ const rumble=(ms,s)=>{ try{ Input.rumble(ms,s); }catch(e){} try{ padConn&&padCon
 
 // ===================================================================== input (pad, keys, touch, phone)
 const keys={}, taps={}; addEventListener('keydown',e=>{ if(e.repeat) return; keys[e.code]=true; taps[e.code]=true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); }); addEventListener('keyup',e=>{ keys[e.code]=false; });
-const T={on:false,pad:false,mx:0,my:0,drive:false,lob:false,smash:false,pause:false};
+const T={on:false,pad:false,mx:0,my:0,drive:false,lob:false,smash:false,drop:false,top:false,pause:false};
 if(QS.get('touch')||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches)) T.on=true;
 { const base=$('tstick'), knob=$('tknob'); let sid=null; const R=56; const upd=t=>{ const r=base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=t.clientX-cx, dy=t.clientY-cy; const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } T.mx=dx/R; T.my=-dy/R; knob.style.transform='translate('+dx+'px,'+dy+'px)'; };
   base.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; sid=t.identifier; upd(t); },{passive:false}); base.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid) upd(t); },{passive:false});
@@ -158,32 +161,32 @@ if(QS.get('touch')||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').
 // phone as controller
 let padConn=null;
 { NetLink.setPrefix('pdw-webgames-pong-');
-  const onMsg=m=>{ if(!m||m.t!=='in') return; T.mx=+m.mx||0; T.my=+m.my||0; const b=m.b||{}; for(const k of ['drive','lob','smash','pause']) T[k]=!!b[k]; };
+  const onMsg=m=>{ if(!m||m.t!=='in') return; T.mx=+m.mx||0; T.my=+m.my||0; const b=m.b||{}; for(const k of ['drive','lob','smash','drop','top','pause']) T[k]=!!b[k]; };
   NetLink.host({ onCode:c=>{ $('padCode').textContent=c; const url=new URL('pongpad.html',location.href).href.split('?')[0]+'?code='+c+(NetLink.LOCAL?'&local':''); try{ const q=qrcode(0,'M'); q.addData(url); q.make(); $('padQr').src=q.createDataURL(5,1); }catch(e){} },
-    onConn:c=>{ if(padConn&&padConn!==c) try{ padConn.close(); }catch(e){} padConn=c; T.pad=true; $('padSt').className='ok'; $('padSt').textContent='✓ phone connected'; c.on('data',onMsg); c.on('close',()=>{ if(padConn===c){ padConn=null; T.pad=false; T.mx=T.my=0; for(const k of ['drive','lob','smash','pause']) T[k]=false; $('padSt').className=''; $('padSt').textContent='waiting for phone…'; } }); },
+    onConn:c=>{ if(padConn&&padConn!==c) try{ padConn.close(); }catch(e){} padConn=c; T.pad=true; $('padSt').className='ok'; $('padSt').textContent='✓ phone connected'; c.on('data',onMsg); c.on('close',()=>{ if(padConn===c){ padConn=null; T.pad=false; T.mx=T.my=0; for(const k of ['drive','lob','smash','drop','top','pause']) T[k]=false; $('padSt').className=''; $('padSt').textContent='waiting for phone…'; } }); },
     onError:()=>{ $('padSt').textContent='phone link unavailable'; } }); }
 const IN={mx:0,my:0}, E={}, prev={};
 function readInput(){ const gp=(()=>{ const ps=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected); return ps.find(p=>p.buttons.some(b=>b.pressed))||ps[0]; })(), n=gp?Input.named(gp):{};
   const dz=v=>Math.abs(v)<.2?0:v; const kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0), ky=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
   IN.mx=clamp(dz(n.lx||0)+kx+(n.dright?1:0)-(n.dleft?1:0)+T.mx,-1,1); IN.my=clamp(-dz(n.ly||0)+ky+(n.dup?1:0)-(n.ddown?1:0)+T.my,-1,1);
-  const held={drive:!!(n.cross||n.r2||keys.Space||keys.KeyJ||T.drive),lob:!!(n.square||keys.KeyK||T.lob),smash:!!(n.circle||n.r1||keys.KeyL||T.smash),pause:!!(n.options||keys.Escape||keys.KeyP||T.pause),ok:!!(n.cross||keys.Enter||keys.Space||T.drive),up:!!(n.dup||keys.ArrowUp||keys.KeyW||T.my>.6||(n.ly||0)<-.6),down:!!(n.ddown||keys.ArrowDown||keys.KeyS||T.my<-.6||(n.ly||0)>.6)};
+  const held={drive:!!(n.cross||n.r2||keys.Space||keys.KeyJ||T.drive),lob:!!(n.square||keys.KeyK||T.lob),smash:!!(n.circle||n.r1||keys.KeyL||T.smash),drop:!!(n.triangle||keys.KeyI||T.drop),top:!!(n.l1||n.l2||keys.KeyU||T.top),pause:!!(n.options||keys.Escape||keys.KeyP||T.pause),ok:!!(n.cross||keys.Enter||keys.Space||T.drive),up:!!(n.dup||keys.ArrowUp||keys.KeyW||T.my>.6||(n.ly||0)<-.6),down:!!(n.ddown||keys.ArrowDown||keys.KeyS||T.my<-.6||(n.ly||0)>.6)};
   for(const k in held){ E[k]=held[k]&&!prev[k]; prev[k]=held[k]; } if(taps.Escape||taps.KeyP) E.pause=true; if(taps.Enter) E.ok=true; for(const k in taps) delete taps[k]; return !!gp; }
 
 // ===================================================================== game state + ball physics
 const S={state:'title',diff:0,sel:0,score:[0,0],server:0,phase:'serve',target:7,time:0,msgT:0,pointT:0,tip:0};
 const B={p:V3(0,1.6,2.4),v:V3(),lastHitter:-1,bsh:0,lb:-1,serve:true,over:false,hold:true};
 const ME={x:0,z:3.5,swingT:0,type:'drive'}, CPU={x:0,z:-3.4,swingT:0,type:'drive',tx:0};
-const DIFF=[{spd:3.4,err:.32,miss:.28,react:.28,lobP:.15,smashP:.05,name:'EASY'},{spd:4.8,err:.16,miss:.14,react:.16,lobP:.2,smashP:.15,name:'NORMAL'},{spd:6.4,err:.07,miss:.05,react:.06,lobP:.2,smashP:.28,name:'HARD'}];
+const DIFF=[{spd:3.4,err:.32,miss:.28,react:.28,lobP:.15,smashP:.05,dropP:.05,topP:.1,name:'EASY'},{spd:4.8,err:.16,miss:.14,react:.16,lobP:.2,smashP:.15,dropP:.12,topP:.2,name:'NORMAL'},{spd:6.4,err:.07,miss:.05,react:.06,lobP:.2,smashP:.28,dropP:.15,topP:.28,name:'HARD'}];
 const sideOf=z=>z>0?0:1;
 function showMsg(t,col){ const m=$('msg'); m.textContent=t; m.style.color=col||'#ffd23a'; m.classList.remove('show'); void m.offsetWidth; m.classList.add('show'); }
 
 // solve a shot: from position p, bounce at (tx,tz) on the table surface after time T (T grows until it clears the net)
 function solveShot(p,tx,tz,T0){ const dirz=Math.sign(tz-p.z)||-1; let T=T0, v=V3(); for(let i=0;i<24;i++){ v.set((tx-p.x)/T,(TH+BR-p.y+.5*G*T*T)/T,(tz-p.z)/T); const t0=(0-p.z)/v.z; if(t0>0&&t0<T){ const yn=p.y+v.y*t0-.5*G*t0*t0; if(yn>TH+NETH+BR+.05) break; } else break; T+=.05; } return v; }
-function hit(who,type,aimX){ const h=who===0?-1:1; const pos=B.p; let tx=aimX, tz, T;
-  if(type==='lob'){ tz=h*rnd(1.6,1.9); T=1.0; } else if(type==='smash'&&pos.y>TH+.5){ tz=h*rnd(.9,1.7); T=.3; } else { type='drive'; tz=h*rnd(1.1,1.8); T=.55; }
+function hit(who,type,aimX){ const h=who===0?-1:1; const pos=B.p; let tx=aimX, tz, T; B.spin=null;
+  if(type==='lob'){ tz=h*rnd(1.6,1.9); T=1.0; } else if(type==='smash'&&pos.y>TH+.5){ tz=h*rnd(.9,1.7); T=.3; } else if(type==='drop'){ tz=h*rnd(1.0,1.35); T=.8; B.spin='back'; } else if(type==='top'){ tz=h*rnd(1.5,1.95); T=.38; B.spin='top'; } else { type='drive'; tz=h*rnd(1.1,1.8); T=.55; }
   tx=clamp(tx,-W/2+.15,W/2-.15); B.v.copy(solveShot(pos,tx,tz,T)); B.lastHitter=who; B.bsh=0; B.lb=-1; B.serve=false; B.over=false; B.hold=false;
-  spark(pos.clone(),type==='smash'?16:8,type==='smash'?0xff8040:0xffe070); type==='smash'?SND.smash():SND.hit(type==='lob'?.8:1); if(who===0) rumble(type==='smash'?160:80,.6); shake=Math.max(shake,type==='smash'?.09:.025); if(type==='smash') fovKick=5; S.rally=(S.rally||0)+1; rallyShow(); return type; }
-function serveBall(who,aimX){ const s=who===0?1:-1, T1=.3, T2=.55, sy=1.573, vy1=-.36; B.p.set(who===0?ME.x:CPU.x,sy,s*2.4); const bz=s*1.0, vz=(bz-s*2.4)/T1, tx=clamp(aimX,-W/2+.2,W/2-.2); B.v.set((tx-B.p.x)/(T1+T2),vy1,vz); B.lastHitter=who; B.bsh=0; B.lb=-1; B.serve=true; B.over=false; B.hold=false; S.phase='rally'; SND.serve(); }
+  spark(pos.clone(),type==='smash'?16:8,type==='smash'?0xff8040:0xffe070); type==='smash'?SND.smash():SND.hit(type==='lob'?.8:type==='drop'?.7:type==='top'?1.3:1); shotPop(type,who); if(who===0) rumble(type==='smash'?160:80,.6); shake=Math.max(shake,type==='smash'?.09:.025); if(type==='smash') fovKick=5; S.rally=(S.rally||0)+1; rallyShow(); return type; }
+function serveBall(who,aimX){ const s=who===0?1:-1, T1=.3, T2=.55, sy=1.573, vy1=-.36; B.p.set(who===0?ME.x:CPU.x,sy,s*2.4); const bz=s*1.0, vz=(bz-s*2.4)/T1, tx=clamp(aimX,-W/2+.2,W/2-.2); B.v.set((tx-B.p.x)/(T1+T2),vy1,vz); B.lastHitter=who; B.bsh=0; B.lb=-1; B.serve=true; B.over=false; B.hold=false; B.spin=null; S.phase='rally'; SND.serve(); }
 function holdBall(){ if(S.state==='play'&&S.score&&Math.max(S.score[0],S.score[1])===S.target-1&&S.score[0]!==S.score[1]) setTimeout(()=>showMsg(S.score[0]>S.score[1]?'MATCH POINT!':'CPU MATCH POINT','#ff8a3a'),300); const s=S.server===0?1:-1, x=S.server===0?ME.x:CPU.x; B.p.set(x,1.573,s*2.4); B.v.set(0,0,0); B.hold=true; B.over=false; B.lastHitter=-1; B.bsh=0; B.lb=-1; B.serve=true; }
 function endPoint(winner,why){ if(B.over) return; B.over=true; shake=Math.max(shake,.04); S.rally=0; rallyShow(); cheer=winner===0?2.4:1.4; S.score[winner]++; S.phase='point'; S.pointT=1.7; $('vP').textContent=S.score[0]; $('vC').textContent=S.score[1];
   const wm=winner===0; showMsg(wm?(why||'POINT!'):(why&&why!=='POINT!'?why:'MISS!'),wm?'#ffd23a':'#ff7a6a'); wm?SND.point():SND.lose();
@@ -193,28 +196,28 @@ function onBounce(side){ B.bsh++; B.lb=side; SND.bounce(); spark(V3(B.p.x,TH+.02
   else { if(B.bsh===1){ if(side!==r) return endPoint(r,h===0?'OUT!':'POINT!'); } else return endPoint(h,h===0?'NICE ONE!':'MISS!'); } }
 function stepBall(dt){ if(B.hold||B.over&&B.p.y<=BR+.001) return; const pz=B.p.z; B.v.y-=G*dt; B.p.addScaledVector(B.v,dt);
   if(!B.over){ if(pz*B.p.z<0&&B.p.y<TH+NETH+BR*.4&&B.p.y>TH-.2&&Math.abs(B.p.x)<W/2+.12){ SND.net(); B.v.z*=-.15; B.v.x*=.3; B.p.z=Math.sign(pz)*.05; const h=B.lastHitter; endPoint(1-h,h===0?'NET!':'POINT!'); }
-    if(B.v.y<0&&B.p.y<=TH+BR&&B.p.y>TH-.3&&Math.abs(B.p.x)<=W/2+.03&&Math.abs(B.p.z)<=L/2+.03){ B.p.y=TH+BR; B.v.y=-B.v.y*REST; B.v.x*=.985; B.v.z*=.985; onBounce(sideOf(B.p.z)); } }
+    if(B.v.y<0&&B.p.y<=TH+BR&&B.p.y>TH-.3&&Math.abs(B.p.x)<=W/2+.03&&Math.abs(B.p.z)<=L/2+.03){ B.p.y=TH+BR; B.v.y=-B.v.y*REST; B.v.x*=.985; B.v.z*=.985; if(B.spin&&B.bsh===0&&!B.serve){ if(B.spin==='back'){ B.v.z*=.5; B.v.y*=.85; } else { B.v.z*=1.25; B.v.y*=1.25; } B.spin=null; } onBounce(sideOf(B.p.z)); } }
   else if(B.v.y<0&&B.p.y<=TH+BR&&B.p.y>TH-.3&&Math.abs(B.p.x)<=W/2&&Math.abs(B.p.z)<=L/2){ B.p.y=TH+BR; B.v.y=-B.v.y*.5; }
   if(B.p.y<=BR){ B.p.y=BR; if(B.v.y<0){ B.v.y=-B.v.y*.5; B.v.x*=.8; B.v.z*=.8; } if(!B.over){ const h=B.lastHitter, r=1-h; if(B.bsh===0||(B.serve&&B.bsh===1)) endPoint(r,h===0?'OUT!':'POINT!'); else endPoint(h,h===0?'NICE ONE!':'MISS!'); } }
   if(Math.abs(B.p.x)>8||Math.abs(B.p.z)>11){ if(!B.over){ const h=B.lastHitter; endPoint(1-h,h===0?'OUT!':'POINT!'); } } }
 // where will the ball be when it reaches the cpu's baseline?
-function predictX(){ const p=B.p.clone(), v=B.v.clone(); let bounced=B.lb===1; for(let i=0;i<150;i++){ v.y-=G*.02; p.addScaledVector(v,.02); if(v.y<0&&p.y<=TH+BR&&Math.abs(p.x)<=W/2&&Math.abs(p.z)<=L/2){ p.y=TH+BR; v.y=-v.y*REST; bounced=true; } if(p.y<.1) break; if(v.z<0&&p.z<=CPU.z+.4&&bounced) return p.x; if(v.z>0&&p.z>0&&!bounced&&i>0&&p.z>2.5) break; } return p.x; }
+function predictX(){ const p=B.p.clone(), v=B.v.clone(); let bounced=B.lb===1, sp=B.spin; for(let i=0;i<150;i++){ v.y-=G*.02; p.addScaledVector(v,.02); if(v.y<0&&p.y<=TH+BR&&Math.abs(p.x)<=W/2&&Math.abs(p.z)<=L/2){ p.y=TH+BR; v.y=-v.y*REST; if(!bounced&&sp){ if(sp==='back'){ v.z*=.5; v.y*=.85; } else { v.z*=1.25; v.y*=1.25; } sp=null; } bounced=true; } if(p.y<.1) break; if(v.z<0&&p.z<=CPU.z+.4&&bounced) return p.x; if(v.z>0&&p.z>0&&!bounced&&i>0&&p.z>2.5) break; } return p.x; }
 
 // ===================================================================== update
-function updateGame(dt){ const D=DIFF[S.diff]; S.time+=dt;
+function updateGame(dt){ const D=DIFF[S.diff]; S.time+=dt; if(shotT>0){ shotT-=dt; if(shotT<=0) shotEl.style.display='none'; }
   // player movement
-  ME.x=clamp(ME.x+IN.mx*5.2*dt,-2.3,2.3); ME.z=clamp(ME.z-IN.my*3*dt,3.1,4.4);
+  ME.x=clamp(ME.x+IN.mx*5.2*dt,-2.3,2.3); ME.z=clamp(ME.z-IN.my*3*dt,2.7,4.4);
   ME.swingT=Math.max(0,ME.swingT-dt); CPU.swingT=Math.max(0,CPU.swingT-dt);
-  const want=E.drive?'drive':E.lob?'lob':E.smash?'smash':null;
+  const want=E.drive?'drive':E.lob?'lob':E.smash?'smash':E.drop?'drop':E.top?'top':null;
   if(want&&S.phase!=='point'&&S.phase!=='done'){ ME.swingT=.28; ME.type=want;
     const aim=Math.abs(IN.mx)>.25?IN.mx*W*.45:-CPU.x*.7+rnd(-.2,.2);
     if(B.hold&&S.server===0&&S.phase==='serve'){ serveBall(0,aim); }
     else if(!B.hold&&B.lastHitter===1&&B.lb===0&&!B.over){ const hx=ME.x+.4, d=Math.hypot(B.p.x-hx,B.p.z-ME.z); if(d<1.9&&B.p.y>.45&&B.p.y<2.8&&B.v.z>0||d<1.1&&B.p.y>.45&&B.p.y<2.8) hit(0,want,aim); } }
   // cpu
   if(S.phase==='serve'&&B.hold&&S.server===1){ S.tip+=dt; CPU.x=lerp(CPU.x,0,.05); if(S.tip>1.1){ S.tip=0; serveBall(1,rnd(-.8,.8)); } }
-  else if(!B.hold){ const tgt=(B.lastHitter===0&&!B.over)?clamp(predictX(),-2.3,2.3):0; CPU.x+=clamp(tgt-CPU.x,-D.spd*dt,D.spd*dt);
-    if(B.lastHitter===0&&B.lb===1&&!B.over&&CPU.swingT<=0&&B.p.z<CPU.z+.9&&B.p.y>.45&&B.p.y<2.8&&Math.hypot(B.p.x-(CPU.x-.4),B.p.z-CPU.z)<1.9){ CPU.swingT=.28; const off=Math.abs(B.p.x-CPU.x); const miss=D.miss+off*.35; if(Math.random()>miss){ const r=Math.random(), type=r<D.smashP&&B.p.y>TH+.5?'smash':r<D.smashP+D.lobP?'lob':'drive'; const aim=(ME.x>0?-1:1)*rnd(.2,W*.42)+rnd(-1,1)*D.err*W; hit(1,type,aim); } } }
-  else CPU.x=lerp(CPU.x,0,.03);
+  else if(!B.hold){ const near=B.lastHitter===0&&!B.over&&(B.spin==='back'||(B.lb===1&&B.p.z>-2.6&&Math.abs(B.v.z)<3.6)); CPU.z=lerp(CPU.z,near?-2.2:-3.4,.1); const tgt=(B.lastHitter===0&&!B.over)?clamp(predictX(),-2.3,2.3):0; CPU.x+=clamp(tgt-CPU.x,-D.spd*dt,D.spd*dt);
+    if(B.lastHitter===0&&B.lb===1&&!B.over&&CPU.swingT<=0&&B.p.z<CPU.z+1.4&&B.p.y>.45&&B.p.y<2.8&&Math.hypot(B.p.x-(CPU.x-.4),B.p.z-CPU.z)<1.9){ CPU.swingT=.28; const off=Math.abs(B.p.x-CPU.x); const miss=D.miss+off*.35; if(Math.random()>miss){ const r=Math.random(), type=r<D.smashP&&B.p.y>TH+.5?'smash':r<D.smashP+D.lobP?'lob':(r<D.smashP+D.lobP+D.dropP&&ME.z>3.2)?'drop':r<D.smashP+D.lobP+D.dropP+D.topP?'top':'drive'; const aim=(ME.x>0?-1:1)*rnd(.2,W*.42)+rnd(-1,1)*D.err*W; hit(1,type,aim); } } }
+  else { CPU.x=lerp(CPU.x,0,.03); CPU.z=lerp(CPU.z,-3.4,.1); }
   stepBall(dt*.5); stepBall(dt*.5);
   // flow
   if(S.phase==='serve'&&!B.hold) S.phase='rally';
@@ -229,7 +232,7 @@ const camL=V3();
 function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,3.0,pz+2.6),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.25+B.p.x*.12,1.1,-.7),1-Math.exp(-5*dt)); shake*=Math.exp(-9*dt); const sx=(Math.random()-.5)*shake, sy=(Math.random()-.5)*shake; camera.position.x+=sx; camera.position.y+=sy; camera.lookAt(camL); camera.position.x-=sx; camera.position.y-=sy;
   fovKick*=Math.exp(-6*dt); const f=58+fovKick; if(Math.abs(camera.fov-f)>.01){ camera.fov=f; camera.updateProjectionMatrix(); } }
 function hudUpdate(){ $('serveTip').style.display=(S.phase==='serve'&&S.server===0&&B.hold&&S.state==='play')?'block':'none'; $('serveTip').textContent=T.on||T.pad?'TAP ✕ TO SERVE':'PRESS ✕ TO SERVE'; }
-function setHints(){ const g=(c,t,l)=>`<span><span class="g" style="color:${c}">${l}</span>${t}</span>`; $('sub').innerHTML=g('#9cc0ff','Drive','✕')+g('#ff9aff','Lob','□')+g('#ff9aa8','Smash','○')+'<span>Stick: move &amp; aim</span>'; }
+function setHints(){ if(T.on) $('sub').style.display='none'; const g=(c,t,l)=>`<span><span class="g" style="color:${c}">${l}</span>${t}</span>`; $('sub').innerHTML=g('#9cc0ff','Drive','✕')+g('#ff9aff','Lob','□')+g('#ff9aa8','Smash','○')+g('#7affc0','Drop','△')+g('#ffd27a','Spin','L1')+'<span>Stick: move &amp; aim</span>'; }
 
 // ===================================================================== flow
 function setState(s){ S.state=s; $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; $('padcard').style.display=(s==='title'||s==='pause')&&!T.on?'block':'none'; $('touch').style.display=T.on&&s==='play'?'block':'none'; S.sel=0; menuSel(); }
