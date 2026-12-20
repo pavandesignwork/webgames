@@ -108,6 +108,11 @@ scene.add(me.g); scene.add(cpu.g);
 cpu.g.rotation.y=Math.PI;
 const ball=new THREE.Mesh(new THREE.SphereGeometry(BR,14,10),new THREE.MeshBasicMaterial({color:0xffffff})); scene.add(ball); { const o=new THREE.Mesh(new THREE.SphereGeometry(BR*1.18,14,10),OUTL); ball.add(o); }
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.12,16),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.3})); shadow.rotation.x=-Math.PI/2; scene.add(shadow);
+// ball trail
+const TR=Array.from({length:10},(_,i)=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(BR,8,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35})); m.visible=false; scene.add(m); return m; });
+const trailPts=[]; let shake=0, fovKick=0;
+const rallyEl=document.createElement('div'); rallyEl.style.cssText='position:fixed;left:50%;top:84px;transform:translateX(-50%);font:900 18px system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #0006;background:#0006;border-radius:20px;padding:3px 14px;display:none;z-index:6;pointer-events:none'; document.body.appendChild(rallyEl);
+function rallyShow(){ if(S.rally>=3&&S.state==='play'){ rallyEl.style.display='block'; rallyEl.textContent='RALLY x'+S.rally; } else rallyEl.style.display='none'; }
 // sparks
 const SP=Array.from({length:30},()=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),new THREE.MeshBasicMaterial({color:0xffe070})); m.visible=false; scene.add(m); return {m,v:V3(),life:0}; });
 function spark(p,n=10,col=0xffe070){ for(let i=0;i<n;i++){ const s=SP.find(s=>s.life<=0); if(!s) return; s.life=.4+Math.random()*.2; s.m.position.copy(p); s.v.set(rnd(-2,2),rnd(.5,3),rnd(-2,2)); s.m.material.color.setHex(col); s.m.visible=true; } }
@@ -154,10 +159,10 @@ function solveShot(p,tx,tz,T0){ const dirz=Math.sign(tz-p.z)||-1; let T=T0, v=V3
 function hit(who,type,aimX){ const h=who===0?-1:1; const pos=B.p; let tx=aimX, tz, T;
   if(type==='lob'){ tz=h*rnd(1.6,1.9); T=1.0; } else if(type==='smash'&&pos.y>TH+.5){ tz=h*rnd(.9,1.7); T=.3; } else { type='drive'; tz=h*rnd(1.1,1.8); T=.55; }
   tx=clamp(tx,-W/2+.15,W/2-.15); B.v.copy(solveShot(pos,tx,tz,T)); B.lastHitter=who; B.bsh=0; B.lb=-1; B.serve=false; B.over=false; B.hold=false;
-  spark(pos.clone(),type==='smash'?16:8,type==='smash'?0xff8040:0xffe070); type==='smash'?SND.smash():SND.hit(type==='lob'?.8:1); if(who===0) rumble(type==='smash'?160:80,.6); return type; }
+  spark(pos.clone(),type==='smash'?16:8,type==='smash'?0xff8040:0xffe070); type==='smash'?SND.smash():SND.hit(type==='lob'?.8:1); if(who===0) rumble(type==='smash'?160:80,.6); shake=Math.max(shake,type==='smash'?.09:.025); if(type==='smash') fovKick=5; S.rally=(S.rally||0)+1; rallyShow(); return type; }
 function serveBall(who,aimX){ const s=who===0?1:-1, T1=.3, T2=.55, sy=1.573, vy1=-.36; B.p.set(who===0?ME.x:CPU.x,sy,s*2.4); const bz=s*1.0, vz=(bz-s*2.4)/T1, tx=clamp(aimX,-W/2+.2,W/2-.2); B.v.set((tx-B.p.x)/(T1+T2),vy1,vz); B.lastHitter=who; B.bsh=0; B.lb=-1; B.serve=true; B.over=false; B.hold=false; S.phase='rally'; SND.serve(); }
-function holdBall(){ const s=S.server===0?1:-1, x=S.server===0?ME.x:CPU.x; B.p.set(x,1.573,s*2.4); B.v.set(0,0,0); B.hold=true; B.over=false; B.lastHitter=-1; B.bsh=0; B.lb=-1; B.serve=true; }
-function endPoint(winner,why){ if(B.over) return; B.over=true; S.score[winner]++; S.phase='point'; S.pointT=1.7; $('vP').textContent=S.score[0]; $('vC').textContent=S.score[1];
+function holdBall(){ if(S.state==='play'&&S.score&&Math.max(S.score[0],S.score[1])===S.target-1&&S.score[0]!==S.score[1]) setTimeout(()=>showMsg(S.score[0]>S.score[1]?'MATCH POINT!':'CPU MATCH POINT','#ff8a3a'),300); const s=S.server===0?1:-1, x=S.server===0?ME.x:CPU.x; B.p.set(x,1.573,s*2.4); B.v.set(0,0,0); B.hold=true; B.over=false; B.lastHitter=-1; B.bsh=0; B.lb=-1; B.serve=true; }
+function endPoint(winner,why){ if(B.over) return; B.over=true; shake=Math.max(shake,.04); S.rally=0; rallyShow(); S.score[winner]++; S.phase='point'; S.pointT=1.7; $('vP').textContent=S.score[0]; $('vC').textContent=S.score[1];
   const wm=winner===0; showMsg(wm?(why||'POINT!'):(why&&why!=='POINT!'?why:'MISS!'),wm?'#ffd23a':'#ff7a6a'); wm?SND.point():SND.lose();
   if(S.score[winner]>=S.target){ S.phase='done'; S.pointT=2.2; } }
 function onBounce(side){ B.bsh++; B.lb=side; SND.bounce(); spark(V3(B.p.x,TH+.02,B.p.z),3,0xffffff); const h=B.lastHitter, r=1-h;
@@ -198,7 +203,8 @@ function startMatch(d){ S.diff=d; S.score=[0,0]; S.firstServer=0; S.server=0; S.
 function pose(who,o,dt){ const sw=o.swingT>0?1-o.swingT/.28:0, s=Math.sin(sw*Math.PI); const g=who.g, P=who.P; const dir=who===me?1:-1;
   g.position.set(o.x,0,o.z); P.hand.rotation.y=o.swingT>0?(-.9+sw*2.0)*1:0.7; P.hand.rotation.x=0; P.hand.position.set(.62+(o.swingT>0?-s*.25:0),.95+(o.swingT>0?s*.1:0),-.05-(o.swingT>0?s*.35:0)); P.pad.rotation.x=o.swingT>0?-s*.5:-.2; g.children[0].position.y=.82+Math.sin(S.time*5+dir)*.012; }
 const camL=V3();
-function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,3.0,pz+2.6),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.25+B.p.x*.12,.6,-.7),1-Math.exp(-5*dt)); camera.lookAt(camL); }
+function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,3.0,pz+2.6),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.25+B.p.x*.12,.6,-.7),1-Math.exp(-5*dt)); shake*=Math.exp(-9*dt); const sx=(Math.random()-.5)*shake, sy=(Math.random()-.5)*shake; camera.position.x+=sx; camera.position.y+=sy; camera.lookAt(camL); camera.position.x-=sx; camera.position.y-=sy;
+  fovKick*=Math.exp(-6*dt); const f=58+fovKick; if(Math.abs(camera.fov-f)>.01){ camera.fov=f; camera.updateProjectionMatrix(); } }
 function hudUpdate(){ $('serveTip').style.display=(S.phase==='serve'&&S.server===0&&B.hold&&S.state==='play')?'block':'none'; $('serveTip').textContent=T.on||T.pad?'TAP ✕ TO SERVE':'PRESS ✕ TO SERVE'; }
 function setHints(){ const g=(c,t,l)=>`<span><span class="g" style="color:${c}">${l}</span>${t}</span>`; $('sub').innerHTML=g('#9cc0ff','Drive','✕')+g('#ff9aff','Lob','□')+g('#ff9aa8','Smash','○')+'<span>Stick: move &amp; aim</span>'; }
 
@@ -216,6 +222,8 @@ function frame(now){ requestAnimationFrame(frame); const dt=Math.min(.033,(now-l
   pose(me,ME,dt); pose(cpu,CPU,dt);
   ball.position.copy(B.p); shadow.position.set(B.p.x,(Math.abs(B.p.x)<=W/2&&Math.abs(B.p.z)<=L/2)?TH+.012:.012,B.p.z); shadow.scale.setScalar(clamp(1.2-(B.p.y-TH)*.18,.4,1.2));
   for(const s of SP){ if(s.life>0){ s.life-=dt; s.v.y-=9*dt; s.m.position.addScaledVector(s.v,dt); if(s.life<=0) s.m.visible=false; } }
+  if(S.state==='play'&&!B.hold){ trailPts.unshift(B.p.clone()); if(trailPts.length>TR.length*2) trailPts.pop(); } else trailPts.length=0;
+  TR.forEach((m,i)=>{ const p=trailPts[(i+1)*2-1]; if(p&&B.v.length()>3){ m.visible=true; m.position.copy(p); m.scale.setScalar(1-i*.07); m.material.opacity=.35*(1-i/TR.length); } else m.visible=false; });
   cameraUpdate(dt); renderer.render(scene,camera); }
 camera.position.set(0,3.0,6.1); camL.set(0,1,-.9); camera.lookAt(camL); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
 window.__g={S,B,ME,CPU,IN,T,startMatch,setState,hit,serveBall,get cpuDiff(){ return DIFF; }};
