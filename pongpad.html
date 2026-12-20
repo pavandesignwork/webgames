@@ -26,14 +26,17 @@
  #racket .big{font-size:84px;line-height:1;transition:transform .08s} #racket .big.sw{transform:rotate(-40deg) scale(1.25)} #racket h2{margin:6px 0 4px;font:900 26px 'Arial Black',Arial;color:#ffd23a;letter-spacing:2px} #racket p{margin:2px 0;color:#9aa4b8;font-size:14px;max-width:420px} #rkShot{min-height:34px;margin-top:10px;font:900 26px 'Arial Black',Arial;color:#7affc0;letter-spacing:2px} #rkErr{color:#ff8a7a;font-size:13px;margin-top:6px}
 #choose{position:fixed;inset:0;display:none;z-index:15;background:radial-gradient(ellipse at 50% 30%,#1d2c52,#0b0d14 75%);flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center}
  #choose h2{margin:0;font:900 26px 'Arial Black',Arial;color:#ffd23a;letter-spacing:3px} #choose .row{display:flex;gap:16px;width:min(560px,94vw)} #choose button{flex:1;font:900 24px 'Arial Black',Arial;letter-spacing:2px;color:#fff;border:4px solid #fff;border-radius:22px;padding:26px 8px;box-shadow:0 6px 0 #0006} #choose button small{display:block;font:700 12px Arial;letter-spacing:1px;opacity:.9;margin-top:6px} #cp1{background:#2a60d8} #cp2{background:#e8402c} #choose .err{color:#ff8a7a;min-height:1.3em;font-size:14px}
+#dark{position:fixed;inset:0;background:#000;z-index:60;display:none;align-items:flex-end;justify-content:center;color:#1c1c1c;font:12px Arial;padding:18px;text-align:center} body.dim #dark{display:flex}
+ #rkOff{margin-top:14px;font:800 15px Arial;letter-spacing:1px;color:#fff;background:#1f2a44;border:2px solid #fff6;border-radius:24px;padding:12px 22px} #rkNote{max-width:420px;color:#7a869c;font-size:12px;margin-top:8px}
 </style></head><body>
 <div id="join"><div class="p"><h1>PING PONG</h1><div class="tag">use this phone as your controller</div>
  <input id="code" inputmode="numeric" maxlength="4" placeholder="····" autocomplete="off"><button class="go" id="go">CONNECT</button><div id="err"></div>
  <div class="note">Type the 4-digit code on the game's title screen, or scan its QR.<br>Then turn your phone sideways.</div></div></div>
 <div id="choose"><h2>WHO ARE YOU?</h2><div class="row"><button id="cp1">PLAYER 1<small>near side · blue</small></button><button id="cp2">PLAYER 2<small>far side · orange</small></button></div><div class="err" id="cerr"></div></div>
+<div id="dark">double-tap to wake</div>
 <div id="pad">
  <div id="stickZone"><div class="base" id="base"><div class="knob" id="knob"></div></div></div>
- <div id="racket"><div class="big" id="rkIcon">🏓</div><h2>SWING YOUR PHONE</h2><p>Hold it like a racket bat, screen facing sideways. Your player moves by itself — you time the swing!</p><p><b>Normal swing</b> = drive · <b>Hard swing</b> = smash · <b>Soft tap</b> = drop shot<br><b>Flick the wrist</b> = topspin · <b>Swing with screen up</b> = lob<br>Tilt the bat left / right to aim.</p><div id="rkShot"></div><div id="rkErr"></div></div>
+ <div id="racket"><div class="big" id="rkIcon">🏓</div><h2>SWING YOUR PHONE</h2><p>Hold it like a racket bat, screen facing sideways. Your player moves by itself — you time the swing!</p><p><b>Normal swing</b> = drive · <b>Hard swing</b> = smash · <b>Soft tap</b> = drop shot<br><b>Flick the wrist</b> = topspin · <b>Swing with screen up</b> = lob<br>Tilt the bat left / right to aim.</p><div id="rkShot"></div><div id="rkErr"></div><button id="rkOff">🌙 SCREEN OFF MODE</button><div id="rkNote">Goes black (looks off) after 6 seconds and keeps swing-sensing running. Double-tap the screen to wake it.<br>A phone really turns its sensors off when it locks, so we keep it awake but black.</div></div>
  
  <div class="tb" id="b-drive" data-k="drive">✕</div><div class="tb" id="b-smash" data-k="smash">○</div><div class="tb" id="b-lob" data-k="lob">□</div><div class="tb" id="b-drop" data-k="drop">△</div><div class="tb" id="b-top" data-k="top">↗</div><div class="tb" id="b-pause" data-k="pause">II</div>
  <div id="status"><i></i>CONNECTED</div>
@@ -51,7 +54,7 @@ function setStatus(ok,t){ $('status').innerHTML='<i style="background:'+(ok?'#3a
 let myPl=0; function pick(n){ myPl=n; $('cerr').textContent=''; if(conn) conn.send({t:'hello',p:n}); }
 $('cp1').onclick=()=>pick(1); $('cp2').onclick=()=>pick(2);
 function opened(c){ conn=c; setStatus(true,'CONNECTED'); $('join').style.display='none'; $('choose').style.display=myPl?'none':'flex'; $('pad').style.display=myPl?'block':'none'; document.body.classList.add('playing'); keepAwake(); if(myPl) c.send({t:'hello',p:myPl});
-  c.on('data',m=>{ if(m&&m.t==='vib'&&navigator.vibrate) navigator.vibrate(m.ms||80); if(m&&m.t==='slot'){ if(m.ok){ $('choose').style.display='none'; $('pad').style.display='block'; setStatus(true,'PLAYER '+m.p); } else { myPl=0; $('choose').style.display='flex'; $('pad').style.display='none'; $('cerr').textContent='Player '+m.p+' is already taken — pick the other one.'; } } });
+  c.on('data',m=>{ if(m&&m.t==='vib'&&navigator.vibrate) navigator.vibrate(m.ms||80); if(m&&m.t==='slot'){ if(m.ok){ $('choose').style.display='none'; $('pad').style.display='block'; setStatus(true,'PLAYER '+m.p); try{ if(localStorage.getItem('pongpad-racket')==='1'&&!rk.on) rkEnable(); }catch(e){} } else { myPl=0; $('choose').style.display='flex'; $('pad').style.display='none'; $('cerr').textContent='Player '+m.p+' is already taken — pick the other one.'; } } });
   c.on('close',()=>{ if(conn!==c) return; conn=null; if(wantConn){ setStatus(false,'RECONNECTING…'); retryT=setTimeout(retry,1500); } }); }
 function retry(){ clearTimeout(retryT); if(!wantConn||conn) return; setStatus(false,'RECONNECTING…'); NetLink.join(lastCode,{onOpen:opened,onError:()=>{ retryT=setTimeout(retry,2000); }}); }
 function connect(){ const code=$('code').value.replace(/\D/g,''); if(code.length!==4){ $('err').textContent='Type the 4-digit code'; return; } $('err').textContent='Connecting…'; $('go').disabled=true; lastCode=code; wantConn=true; localStorage.setItem('pongpad-code',code);
@@ -84,8 +87,14 @@ function onMotion(e){ if(!rk.on) return; const now=performance.now(); const ag=e
   if(!rk.swinging){ if(mag>9&&now-rk.last>450){ rk.swinging=true; rk.t0=now; rk.peak=mag; rk.rot=rot; rk.aim=rk.gx; } }
   else { rk.peak=Math.max(rk.peak,mag); rk.rot=Math.max(rk.rot,rot); if(now-rk.t0>90) rkFinish(); } }
 async function rkEnable(){ $('rkErr').textContent=''; try{ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){ const r=await DeviceMotionEvent.requestPermission(); if(r!=='granted'){ $('rkErr').textContent='Motion permission was denied — on iPhone allow it in Settings › Safari › Motion & Orientation, then reload.'; if(/iP(hone|ad|od)/.test(navigator.userAgent)) return; } } }catch(err){ $('rkErr').textContent='Could not enable motion sensors.'; return; }
-  rk.on=true; document.body.classList.add('racket'); $('rk-toggle').textContent='🎮 BUTTONS'; window.addEventListener('devicemotion',onMotion); setTimeout(()=>{ if(rk.on&&!rk.seen) $('rkErr').textContent='No motion data yet — wave the phone. (Needs HTTPS and a phone with motion sensors.)'; },2500); }
-function rkDisable(){ rk.on=false; document.body.classList.remove('racket'); $('rk-toggle').textContent='🏓 RACKET MODE'; window.removeEventListener('devicemotion',onMotion); }
+  rk.on=true; try{ localStorage.setItem('pongpad-racket','1'); }catch(e){} dimArm(); document.body.classList.add('racket'); $('rk-toggle').textContent='🎮 BUTTONS'; window.addEventListener('devicemotion',onMotion); setTimeout(()=>{ if(rk.on&&!rk.seen) $('rkErr').textContent='No motion data yet — wave the phone. (Needs HTTPS and a phone with motion sensors.)'; },2500); }
+let dimT=null; function dimArm(){ clearTimeout(dimT); if(rk.on&&!document.body.classList.contains('dim')) dimT=setTimeout(dimOn,6000); }
+function dimOn(){ if(!rk.on) return; document.body.classList.add('dim'); try{ document.documentElement.requestFullscreen?.()?.catch?.(()=>{}); }catch(e){} keepAwake(); }
+function dimOff(){ document.body.classList.remove('dim'); dimArm(); }
+{ let lt=0; $('dark').addEventListener('touchend',e=>{ e.preventDefault(); const n=performance.now(); if(n-lt<400) dimOff(); lt=n; },{passive:false}); $('dark').addEventListener('dblclick',dimOff); }
+$('rkOff').addEventListener('click',dimOn);
+['touchstart','pointerdown'].forEach(ev=>document.addEventListener(ev,()=>{ if(rk.on) dimArm(); },true));
+function rkDisable(){ clearTimeout(dimT); document.body.classList.remove('dim'); try{ localStorage.setItem('pongpad-racket','0'); }catch(e){} rk.on=false; document.body.classList.remove('racket'); $('rk-toggle').textContent='🏓 RACKET MODE'; window.removeEventListener('devicemotion',onMotion); }
 window.addEventListener('devicemotion',()=>{ rk.seen=true; },{once:false});
 $('rk-toggle').addEventListener('click',()=>{ rk.on?rkDisable():rkEnable(); });
 </script></body></html>
