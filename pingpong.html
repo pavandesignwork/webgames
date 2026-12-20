@@ -32,7 +32,7 @@
  #tb-drive{right:28px;bottom:40px;width:100px;height:100px;background:#c9381ccc} #tb-smash{right:150px;bottom:50px;width:76px;height:76px;border-color:#ff7a8a} #tb-lob{right:38px;bottom:160px;width:76px;height:76px;border-color:#ff9aff} #tb-drop{right:150px;bottom:142px;width:66px;height:66px;border-color:#7affc0;color:#9affd0} #tb-top{right:240px;bottom:118px;width:66px;height:66px;border-color:#ffd27a;color:#ffe08a;font-size:30px} #tb-pause{left:14px;top:10px;width:44px;height:44px;font-size:16px;opacity:.8}
 #touch,#sub{display:none!important}
  @media (max-height:720px){ #title .logo{font-size:38px} #title .logo b{font-size:32px} #title .tag{margin:4px 0 8px} #title .mb{padding:8px;font-size:19px;margin:6px 0} #title .mb small{font-size:11px} #title .keys{margin-top:6px;font-size:12px} #title .mh{margin:8px 0 0} #padcard.big{width:250px;padding:10px} #padcard.big img{width:170px;height:170px} }
- .mb.dis{opacity:.5;box-shadow:none} .mh{margin:14px 0 2px;color:#ffd23a;font:900 13px Arial;letter-spacing:3px} #title .box{margin-right:min(330px,30vw)} #title .mb.two{background:#e8402c;box-shadow:0 5px 0 #8a1e10}
+ .mb.dis{opacity:.5;box-shadow:none} #title .mb.tog{background:#3a4a78;box-shadow:0 5px 0 #1a2448;font-size:17px;padding:10px} #splitLine{position:fixed;left:50%;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff;box-shadow:0 0 10px #0008;z-index:5;display:none;pointer-events:none} .mh{margin:14px 0 2px;color:#ffd23a;font:900 13px Arial;letter-spacing:3px} #title .box{margin-right:min(330px,30vw)} #title .mb.two{background:#e8402c;box-shadow:0 5px 0 #8a1e10}
  #padcard.big{width:290px;padding:16px;font-size:14px;right:3vw;border-color:#ffd23a;pointer-events:none} #padcard.big img{width:230px;height:230px} #padcard .prow{margin-top:6px;padding:6px;border-radius:8px;background:#ffffff14;font:800 14px Arial;letter-spacing:1px} #padcard .prow.ok{background:#1f6a3a;color:#fff} #padcard .hd{font:900 15px Arial;color:#ffd23a;letter-spacing:2px;margin-bottom:4px}
 </style></head><body>
 <div id="hud">
@@ -43,6 +43,7 @@
 <div id="title" class="scr" style="display:flex"><div class="box">
   <div class="logo">PING PONG<b>CLUB</b></div><div class="tag">scan the code with your phone to play</div>
   <button class="mb two sel" id="mb2p" data-mp="1">2 PLAYERS<small id="mp2s">scan the QR &amp; pick Player 1 and Player 2</small></button>
+  <button class="mb tog" id="mbsplit" data-sp="1">VIEW: SHARED SCREEN<small id="spS">tap to switch to SPLIT SCREEN (each player sees their own view)</small></button>
   <div class="mh">OR PLAY THE COMPUTER</div>
   <button class="mb" data-d="0">EASY<small>a friendly warm-up</small></button>
   <button class="mb" data-d="1">NORMAL<small>a fair match</small></button>
@@ -50,6 +51,7 @@
   <div class="keys"><b>Stick / WASD</b> move &nbsp;·&nbsp; <b>✕ / Space</b> drive &nbsp;·&nbsp; <b>□ / K</b> lob &nbsp;·&nbsp; <b>○ / L</b> smash<br>First to 7 points wins.</div>
   <div class="keys" style="margin-top:8px"><a href="index.html" style="color:#9fc0ff">‹ back to all games</a> &nbsp;·&nbsp; version 2</div>
 </div></div>
+<div id="splitLine"></div>
 <div id="pause" class="scr"><div class="box"><div class="logo" style="font-size:40px">PAUSED</div><button class="mb sel" data-a="resume">RESUME</button><button class="mb" data-a="quit">QUIT</button></div></div>
 <div id="over" class="scr"><div class="box"><div class="logo" id="oT" style="font-size:46px">YOU WIN!</div><div class="tag" id="oS"></div><button class="mb sel" data-a="again">PLAY AGAIN</button><button class="mb" data-a="menu">CHANGE LEVEL</button></div></div>
 <div id="padcard"><div class="hd">📱 SCAN TO JOIN</div><img id="padQr" alt=""><div>open your phone camera — then choose<br><b style="display:inline;font-size:14px;letter-spacing:1px;color:#fff">Player 1 or Player 2</b><br>(code:)</div><b id="padCode">····</b><div class="prow" id="p1s">PLAYER 1 · waiting…</div><div class="prow" id="p2s">PLAYER 2 · waiting…</div><div id="padSt"></div></div>
@@ -255,22 +257,23 @@ function updateGame(dt){ const D=DIFF[S.diff]; S.time+=dt; if(shotT>0){ shotT-=d
   if(S.phase==='serve'&&!B.hold) S.phase='rally';
   if(S.phase==='point'||S.phase==='done'){ S.pointT-=dt; if(S.pointT<=0){ if(S.phase==='done') return finishMatch(); S.server=((S.score[0]+S.score[1])>>1)%2===0?S.firstServer:1-S.firstServer; S.phase='serve'; S.tip=0; holdBall(); } } }
 function finishMatch(){ const win=S.score[0]>S.score[1]; setState('over'); $('oT').textContent=S.twoP?(win?'PLAYER 1 WINS!':'PLAYER 2 WINS!'):(win?'YOU WIN!':'YOU LOSE'); $('oT').style.color=win?'#ffd23a':'#ff9a8a'; $('oS').textContent='Final score  '+S.score[0]+' – '+S.score[1]+'  ·  '+(S.twoP?'2 PLAYERS':DIFF[S.diff].name); S.wins=S.wins||[0,0]; S.wins[win?0:1]++; $('wP').textContent=S.wins[0]; $('wC').textContent=S.wins[1]; (win||S.twoP)?SND.win():SND.lose(); }
-function startMatch(d,two){ S.twoP=!!two; $('nm1').textContent=two?'Player 1':'You'; $('nm2').textContent=two?'Player 2':'Rival'; S.diff=d; S.score=[0,0]; S.firstServer=0; S.server=0; S.phase='serve'; S.tip=0; ME.x=0; CPU.x=0; $('vP').textContent=0; $('vC').textContent=0; $('vT').textContent=S.target; holdBall(); setState('play'); showMsg('LET\'S PLAY!','#fff'); }
+function startMatch(d,two){ S.twoP=!!two; S.split=!!two&&!!S.splitPref; $('splitLine').style.display=S.split?'block':'none'; $('nm1').textContent=two?'Player 1':'You'; $('nm2').textContent=two?'Player 2':'Rival'; S.diff=d; S.score=[0,0]; S.firstServer=0; S.server=0; S.phase='serve'; S.tip=0; ME.x=0; CPU.x=0; $('vP').textContent=0; $('vC').textContent=0; $('vT').textContent=S.target; holdBall(); setState('play'); showMsg('LET\'S PLAY!','#fff'); }
 
 // ===================================================================== poses, camera, hud
 function pose(who,o,dt){ const sw=o.swingT>0?1-o.swingT/.28:0, s=Math.sin(sw*Math.PI); const g=who.g, P=who.P; const dir=who===me?1:-1;
   g.position.set(o.x,0,o.z); P.hand.rotation.y=o.swingT>0?(-.9+sw*2.0)*1:0.7; P.hand.rotation.x=0; P.hand.position.set(.62+(o.swingT>0?-s*.25:0),.95+(o.swingT>0?s*.1:0),-.05-(o.swingT>0?s*.35:0)); P.pad.rotation.x=o.swingT>0?-s*.5:-.2; g.children[0].position.y=.82+Math.sin(S.time*5+dir)*.012; }
-const camL=V3();
+const camL=V3(), camera2=new THREE.PerspectiveCamera(60,1,.1,100), camL2=V3(0,.8,.9); camera2.position.set(0,3.6,-6.6);
 function cameraUpdate(dt){ const tx=ME.x*.6, pz=ME.z; camera.position.lerp(V3(tx,3.6,pz+3.1),1-Math.exp(-5*dt)); camL.lerp(V3(ME.x*.25+B.p.x*.12,.8,-.9),1-Math.exp(-5*dt)); shake*=Math.exp(-9*dt); const sx=(Math.random()-.5)*shake, sy=(Math.random()-.5)*shake; camera.position.x+=sx; camera.position.y+=sy; camera.lookAt(camL); camera.position.x-=sx; camera.position.y-=sy;
-  fovKick*=Math.exp(-6*dt); const f=47+fovKick; if(Math.abs(camera.fov-f)>.01){ camera.fov=f; camera.updateProjectionMatrix(); } }
+  fovKick*=Math.exp(-6*dt); const f=(S.split?60:47)+fovKick; if(Math.abs(camera.fov-f)>.01){ camera.fov=f; camera.updateProjectionMatrix(); } }
 function hudUpdate(){ $('serveTip').style.display=(S.phase==='serve'&&(S.server===0||S.twoP)&&B.hold&&S.state==='play')?'block':'none'; $('serveTip').textContent=S.twoP?'PLAYER '+(S.server+1)+': SWING / PRESS ✕ TO SERVE':T.racket?'SWING TO SERVE':T.on||T.pad?'TAP ✕ TO SERVE':'PRESS ✕ TO SERVE'; }
 function setHints(){ if(T.on) $('sub').style.display='none'; const g=(c,t,l)=>`<span><span class="g" style="color:${c}">${l}</span>${t}</span>`; $('sub').innerHTML=g('#9cc0ff','Drive','✕')+g('#ff9aff','Lob','□')+g('#ff9aa8','Smash','○')+g('#7affc0','Drop','△')+g('#ffd27a','Spin','L1')+'<span>Stick: move &amp; aim</span>'; }
 
 // ===================================================================== flow
-function setState(s){ S.state=s; $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; $('padcard').style.display=(s==='title'||s==='pause')&&!T.on?'block':'none'; $('padcard').className=s==='title'?'big':''; $('touch').style.display=T.on&&s==='play'?'block':'none'; S.sel=(s==='title'&&!(PC[0]&&PC[1]))?1:0; menuSel(); }
+function setState(s){ S.state=s; $('title').style.display=s==='title'?'flex':'none'; $('pause').style.display=s==='pause'?'flex':'none'; $('over').style.display=s==='over'?'flex':'none'; $('hud').style.display=(s==='play'||s==='pause')?'block':'none'; $('padcard').style.display=(s==='title'||s==='pause')&&!T.on?'block':'none'; $('padcard').className=s==='title'?'big':''; if(s==='title'||s==='over') $('splitLine').style.display='none'; else if(S.split) $('splitLine').style.display='block'; $('touch').style.display=T.on&&s==='play'?'block':'none'; S.sel=(s==='title'&&!(PC[0]&&PC[1]))?1:0; menuSel(); }
+function splitLabel(){ $('mbsplit').firstChild.textContent='VIEW: '+(S.splitPref?'SPLIT SCREEN':'SHARED SCREEN'); $('spS').textContent=S.splitPref?'each player sees their own view · tap to switch to SHARED':'tap to switch to SPLIT SCREEN (each player sees their own view)'; }
 const menuItems=()=>[...document.querySelectorAll(S.state==='title'?'#title .mb':S.state==='pause'?'#pause .mb':'#over .mb')];
 function menuSel(){ menuItems().forEach((b,i)=>b.classList.toggle('sel',i===S.sel)); }
-function menuAct(b){ if(!b) return; if(b.dataset.mp!==undefined){ if(PC[0]&&PC[1]) startMatch(1,true); else { $('mp2s').textContent='✋ both phones must scan and join first'; } } else if(b.dataset.d!==undefined) startMatch(+b.dataset.d,false); else { const a=b.dataset.a; if(a==='resume') setState('play'); else if(a==='quit') location.href='index.html'; else if(a==='again') startMatch(S.diff,S.twoP); else if(a==='menu') setState('title'); } }
+function menuAct(b){ if(!b) return; if(b.dataset.sp!==undefined){ S.splitPref=!S.splitPref; try{ localStorage.setItem('pp-split',S.splitPref?'1':'0'); }catch(e){} splitLabel(); return; } if(b.dataset.mp!==undefined){ if(PC[0]&&PC[1]) startMatch(1,true); else { $('mp2s').textContent='✋ both phones must scan and join first'; } } else if(b.dataset.d!==undefined) startMatch(+b.dataset.d,false); else { const a=b.dataset.a; if(a==='resume') setState('play'); else if(a==='quit') location.href='index.html'; else if(a==='again') startMatch(S.diff,S.twoP); else if(a==='menu') setState('title'); } }
 document.querySelectorAll('.mb').forEach(b=>b.addEventListener('click',()=>menuAct(b)));
 let last=performance.now();
 function frame(now){ requestAnimationFrame(frame); if(window.__art){ renderer.render(scene,camera); return; } const dt=Math.min(.033,(now-last)/1000); last=now; readInput();
@@ -282,7 +285,11 @@ function frame(now){ requestAnimationFrame(frame); if(window.__art){ renderer.re
   for(const s of SP){ if(s.life>0){ s.life-=dt; s.v.y-=9*dt; s.m.position.addScaledVector(s.v,dt); if(s.life<=0) s.m.visible=false; } }
   if(S.state==='play'&&!B.hold){ trailPts.unshift(B.p.clone()); if(trailPts.length>TR.length*2) trailPts.pop(); } else trailPts.length=0;
   TR.forEach((m,i)=>{ const p=trailPts[(i+1)*2-1]; if(p&&B.v.length()>3){ m.visible=true; m.position.copy(p); m.scale.setScalar(1-i*.07); m.material.opacity=.35*(1-i/TR.length); } else m.visible=false; });
-  crowdUpdate(dt,now); cameraUpdate(dt); renderer.render(scene,camera); }
-camera.position.set(0,3.6,6.6); camL.set(0,1,-.9); camera.lookAt(camL); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
+  crowdUpdate(dt,now); cameraUpdate(dt);
+  if(S.split&&(S.state==='play'||S.state==='pause')){ const w=innerWidth,h=innerHeight; camera2.position.lerp(V3(CPU.x*.6,3.6,CPU.z-3.1),1-Math.exp(-5*dt)); camL2.lerp(V3(CPU.x*.25+B.p.x*.12,.8,.9),1-Math.exp(-5*dt)); camera2.lookAt(camL2);
+    renderer.setScissorTest(true); const asp=(w/2)/h; if(Math.abs(camera.aspect-asp)>.001){ camera.aspect=asp; camera.updateProjectionMatrix(); } if(Math.abs(camera2.aspect-asp)>.001||camera2.fov!==camera.fov){ camera2.aspect=asp; camera2.fov=camera.fov; camera2.updateProjectionMatrix(); }
+    renderer.setViewport(0,0,w/2,h); renderer.setScissor(0,0,w/2,h); renderer.render(scene,camera); renderer.setViewport(w/2,0,w/2,h); renderer.setScissor(w/2,0,w/2,h); renderer.render(scene,camera2); renderer.setScissorTest(false); renderer.setViewport(0,0,w,h); }
+  else { const asp=innerWidth/innerHeight; if(Math.abs(camera.aspect-asp)>.001){ camera.aspect=asp; camera.updateProjectionMatrix(); } renderer.render(scene,camera); } }
+camera.position.set(0,3.6,6.6); camL.set(0,1,-.9); camera.lookAt(camL); try{ S.splitPref=localStorage.getItem('pp-split')==='1'; }catch(e){} splitLabel(); setHints(); setState('title'); S.firstServer=0; requestAnimationFrame(frame);
 window.__g={me,cpu,camera,camL,S,B,ME,CPU,IN,T,startMatch,setState,hit,serveBall,get cpuDiff(){ return DIFF; }};
 </script></body></html>
