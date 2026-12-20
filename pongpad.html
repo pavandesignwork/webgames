@@ -44,7 +44,7 @@
  
 </div>
 <div id="rotate"><b>📱</b>Turn your phone sideways</div>
-<script src="vendor/peerjs.min.js"></script><script src="netlink.js"></script>
+<script src="vendor/NoSleep.min.js"></script><script src="vendor/peerjs.min.js"></script><script src="netlink.js"></script>
 <script>
 const $=id=>document.getElementById(id); NetLink.setPrefix('pdw-webgames-pong-');
 let conn=null, wantConn=false, lastCode='', retryT=null;
@@ -60,7 +60,11 @@ function retry(){ clearTimeout(retryT); if(!wantConn||conn) return; setStatus(fa
 function connect(){ const code=$('code').value.replace(/\D/g,''); if(code.length!==4){ $('err').textContent='Type the 4-digit code'; return; } $('err').textContent='Connecting…'; $('go').disabled=true; lastCode=code; wantConn=true; localStorage.setItem('pongpad-code',code);
   NetLink.join(code,{onOpen:c=>{ opened(c); try{ document.documentElement.requestFullscreen?.()?.catch?.(()=>{}); screen.orientation?.lock?.('landscape')?.catch?.(()=>{}); }catch(e){} },onError:e=>{ $('err').textContent=e; $('go').disabled=false; wantConn=false; }}); }
 $('go').onclick=connect; $('code').addEventListener('keydown',e=>{ if(e.key==='Enter') connect(); }); if((q.get('code')||'').length===4) setTimeout(connect,300);
-let wake=null; async function keepAwake(){ try{ if(!wake&&navigator.wakeLock){ wake=await navigator.wakeLock.request('screen'); wake.addEventListener('release',()=>{ wake=null; }); } }catch(e){} }
+// keep the phone's screen from auto-locking: Wake Lock API + NoSleep video fallback (needs a tap to start)
+let wake=null, nosleep=null, nsOn=false; try{ nosleep=new NoSleep(); }catch(e){}
+async function keepAwake(){ try{ if(!wake&&navigator.wakeLock){ wake=await navigator.wakeLock.request('screen'); wake.addEventListener('release',()=>{ wake=null; setTimeout(keepAwake,300); }); } }catch(e){} try{ if(nosleep&&!nsOn){ await nosleep.enable(); nsOn=true; } }catch(e){} }
+['touchend','click','pointerup'].forEach(ev=>document.addEventListener(ev,()=>{ if(!wake||!nsOn) keepAwake(); },true));
+setInterval(()=>{ if(conn&&document.visibilityState==='visible') keepAwake(); },10000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ if(conn) keepAwake(); else if(wantConn) retry(); } });
 // ---- touch: floating move stick (left), drag-to-look (right), buttons
 { const sz=$('stickZone'), base=$('base'), knob=$('knob'); let sid=null, ox=0, oy=0; const R=60;
