@@ -25,6 +25,7 @@
  #tstick{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:34px;width:130px;height:130px;border-radius:50%;background:#ffffff22;border:3px solid #ffffff66;pointer-events:auto;touch-action:none} #tknob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#ffffffaa}
  .tb{position:absolute;border-radius:50%;display:grid;place-items:center;color:#fff;font:900 24px/1 'Arial Black',Arial;background:#10182acc;border:3px solid #ffffffaa;pointer-events:auto;touch-action:none;box-shadow:0 2px 10px #0008} .tb.on{transform:scale(.92);filter:brightness(1.5)}
  #tb-drive{right:28px;bottom:40px;width:100px;height:100px;background:#c9381ccc} #tb-smash{right:150px;bottom:50px;width:76px;height:76px;border-color:#ff7a8a} #tb-lob{right:38px;bottom:160px;width:76px;height:76px;border-color:#ff9aff} #tb-drop{right:150px;bottom:142px;width:66px;height:66px;border-color:#7affc0;color:#9affd0} #tb-top{right:240px;bottom:118px;width:66px;height:66px;border-color:#ffd27a;color:#ffe08a;font-size:30px} #tb-pause{left:14px;top:10px;width:44px;height:44px;font-size:16px;opacity:.8}
+#touch,#sub{display:none!important}
 </style></head><body>
 <div id="hud">
   <div id="score"><div id="sP"><small>YOU</small><span id="vP">0</span></div><div id="sTo">FIRST TO <b id="vT" style="margin-left:4px">7</b></div><div id="sC"><small>CPU</small><span id="vC">0</span></div></div>
@@ -153,7 +154,7 @@ const rumble=(ms,s)=>{ try{ Input.rumble(ms,s); }catch(e){} try{ padConn&&padCon
 // ===================================================================== input (pad, keys, touch, phone)
 const keys={}, taps={}; addEventListener('keydown',e=>{ if(e.repeat) return; keys[e.code]=true; taps[e.code]=true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); }); addEventListener('keyup',e=>{ keys[e.code]=false; });
 const T={on:false,pad:false,mx:0,my:0,drive:false,lob:false,smash:false,drop:false,top:false,pause:false};
-if(QS.get('touch')||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches)) T.on=true;
+// on-screen buttons removed: play with a controller, keyboard or the phone pad
 { const base=$('tstick'), knob=$('tknob'); let sid=null; const R=56; const upd=t=>{ const r=base.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; let dx=t.clientX-cx, dy=t.clientY-cy; const m=Math.hypot(dx,dy); if(m>R){ dx=dx/m*R; dy=dy/m*R; } T.mx=dx/R; T.my=-dy/R; knob.style.transform='translate('+dx+'px,'+dy+'px)'; };
   base.addEventListener('touchstart',e=>{ e.preventDefault(); const t=e.changedTouches[0]; sid=t.identifier; upd(t); },{passive:false}); base.addEventListener('touchmove',e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid) upd(t); },{passive:false});
   const end=e=>{ e.preventDefault(); for(const t of e.changedTouches) if(t.identifier===sid){ sid=null; T.mx=T.my=0; knob.style.transform=''; } }; base.addEventListener('touchend',end,{passive:false}); base.addEventListener('touchcancel',end,{passive:false});
